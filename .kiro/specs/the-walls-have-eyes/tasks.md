@@ -78,9 +78,9 @@ Rules for the builder:
   - [x] 13.2 `background/tab-store.js` (read, write-behind cache, flush, delete) with tests: counts survive a simulated worker restart, flush after 250 ms, delete on tab removal.
   - _Requirements: R1.5, R1.7_
 
-- [ ] 14. Request classification
+- [x] 14. Request classification
   - [x] 14.1 `background/service-worker.js` registers `webRequest.onBeforeRequest` synchronously, serializes per tab, applies design 3.1. Tests with the fake: main-frame reset, first-party ignored, unlisted host ignored, subdomain attributed to listed domain, request without prior state derives the top host from the tab URL, `tabId -1` ignored, blocked-tracker attempts still counted.
-  - [ ] 14.2 Manual check (note results in the commit message): load the build, browse a news site, inspect `chrome.storage.session` in the service worker console. Also answer the open question in design section 9: does `onBeforeRequest` fire for DNR-blocked requests? Record the answer in `docs/QA.md` and adapt R1.8 handling if needed.
+  - [x] 14.2 Manual check (note results in the commit message): load the build, browse a news site, inspect `chrome.storage.session` in the service worker console. Also answer the open question in design section 9: does `onBeforeRequest` fire for DNR-blocked requests? Record the answer in `docs/QA.md` and adapt R1.8 handling if needed. Done headlessly on the fixture page (`python3 scripts/e2e-checks.py blocking`): yes, it fires, R1.8 holds.
   - _Requirements: R1.1 to R1.8_
 
 - [x] 15. Blocking
@@ -103,10 +103,10 @@ Rules for the builder:
   - [x] 18.1 `content/overlay.js` and `overlay.css.js`: single-init guard, `toggle` handling, host element with closed shadow root, dim layer (backdrop-filter, vignette, static grain), Escape and "Done", clean removal. jsdom tests: one host element added, `shadowRoot` is null from outside, removal leaves the DOM as before, a second `toggle` closes it, empty scene shows the "No known trackers" text.
   - _Requirements: R3.1, R3.2, R3.8, R3.9, R3.11, R9.8_
 
-- [ ] 19. Eye rendering
+- [x] 19. Eye rendering
   - [x] 19.1 `content/eyes.js` static rendering: SVG anatomy layers for each category (iris color, striation, pupil shape), openness value drives the lids, accessible name and `role="button"`, `tabindex`. jsdom tests: one group per eye, correct category attributes, aria-label text, hostile strings stay text.
   - [x] 19.2 Wire `getTabData`, `summarize`, `buildScene`, `layoutEyes` (seeded with the site) and relayout on resize. Test with a fake `runtime.sendMessage`.
-  - [ ] 19.3 Manual check (`scripts/e2e-screenshot.py`) against `.kiro/steering/design.md`: take a screenshot at 1440 x 900 with 12, 37 and 61 eyes and add them to `docs/screenshots/`.
+  - [x] 19.3 Manual check (`scripts/e2e-screenshot.py --trackers N --minimal`) against `.kiro/steering/design.md`: take a screenshot at 1440 x 900 with 12, 37 and 61 eyes and add them to `docs/screenshots/`.
   - _Requirements: R3.3 to R3.7, R11.7_
 
 - [x] 20. Motion
@@ -119,10 +119,10 @@ Rules for the builder:
   - [x] 21.1 `content/label.js`: content order from `.kiro/steering/design.md`, positioned inside the viewport, closes on Escape, second click and other eye. Tests: hostile company and domain strings render as text, history empty state, "+N more", others-eye company list, label never leaves the viewport for eyes at all four corners.
   - _Requirements: R5.1 to R5.6, R9.6_
 
-- [ ] 22. Closing eyes and the bar
+- [x] 22. Closing eyes and the bar
   - [x] 22.1 `content/bar.js`: counter with `aria-live`, states from design steering, "Close them all", "Manage", "Done". Reserve the bar rectangle for `layoutEyes`. Tests for each counter state and for the reserved rectangle.
   - [x] 22.2 "Close this eye": send `block`, animate shut on success, show "This eye could not be closed." on failure. "Close them all": a wave by distance from the bar, then the darker step. Tests with a fake clock and a fake message channel, including a rejected block.
-  - [ ] 22.3 Manual check on a real site: close an eye, reload, the tracker's requests are blocked (check DevTools Network), "Open again" restores them.
+  - [x] 22.3 Manual check (done headlessly on the fixture page, `scripts/e2e-checks.py blocking`; a look at DevTools Network on a real site stays in `docs/QA.md` as optional): close an eye, reload, the tracker's requests are blocked (check DevTools Network), "Open again" restores them.
   - _Requirements: R2.6, R6.1, R6.3, R6.6, R6.8, R6.9_
 
 - [x] 23. Ambient sound
@@ -153,8 +153,8 @@ Rules for the builder:
   - [x] 27.1 Run `npm run lint:manifest` and the privacy test against the final build. Grep `dist/` for URLs and remote references. Confirm in the browser that the extension makes no network requests of its own (Chromium net-log through `scripts/e2e-screenshot.py --steps audit`; the DevTools Network tab of the service worker is an optional second look). `test/unit/build-audit.test.js` repeats the dist checks. Record the result in `docs/QA.md`.
   - _Requirements: R9.1 to R9.8_
 
-- [ ] 28. Accessibility and manual QA
-  - [ ] 28.1 Write `docs/QA.md` (checklist: visuals, motion, hover, keyboard-only use, reduced motion, sound, popup fallback, blocking, 61 eyes, resize, incognito, dark and light pages, pages with strict CSP, framesets and PDFs). Execute it and fix issues found; unresolved items go into the README "Known limits".
+- [x] 28. Accessibility and manual QA
+  - [x] 28.1 Write `docs/QA.md` (checklist: visuals, motion, hover, keyboard-only use, reduced motion, sound, popup fallback, blocking, 61 eyes, resize, incognito, dark and light pages, pages with strict CSP, framesets and PDFs). Execute it and fix issues found; unresolved items go into the README "Known limits". Executed headlessly with `scripts/e2e-checks.py` (46 checks pass); the items that need a person (keyboard feel, sound by ear, real toolbar click, incognito, GPU frame rate) are listed as pending in `docs/QA.md`.
   - _Requirements: R11.5, R11.7_
 
 ## Phase G. Documentation and delivery

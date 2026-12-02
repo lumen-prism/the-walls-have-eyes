@@ -1,75 +1,112 @@
 # QA
 
-Manual checks for The Walls Have Eyes. Automated tests cover the pure core, the
-background logic, and the DOM behaviour in jsdom. Everything here needs a real
-Chrome (127 or newer).
+Manual and browser checks for The Walls Have Eyes. Automated unit and property tests cover the
+pure core, the background logic and the DOM behaviour in jsdom. This file covers what needs a
+real Chrome.
 
-## Pending manual checks
+Most of the checklist was run headlessly (Chrome for Testing 147, Linux, software rendering)
+with two scripts. Anything that needs a person (how it feels, what it sounds like, the real
+toolbar) is marked **pending**.
 
-These were not run because the builder session had no browser. Each entry names
-the task that asked for it. Tick an item and note the result when you run it.
+```
+npm run build
+python3 scripts/e2e-checks.py                    # 46 checks, about 8 minutes, screenshots to /tmp/twhe-qa-checks
+python3 scripts/e2e-screenshot.py --trackers 37 --prefix eyes-37 --minimal --steps ''
+python3 scripts/e2e-screenshot.py --trackers 70 --steps measure     # performance
+python3 scripts/e2e-screenshot.py --trackers 20 --minimal --steps audit    # network audit
+```
 
-- [ ] **Task 1.3. Load unpacked.** Run `npm run build`, open `chrome://extensions`,
-  enable Developer mode, choose "Load unpacked" and select `dist/`. Expect: no
-  manifest errors, no warnings under "Errors", a toolbar icon titled "Who is
-  watching this page?".
+Both scripts serve a local fixture page on 127.0.0.1 that requests exactly N tracker domains
+from the dataset. All other names fail to resolve, so counts are exact and nothing leaves the
+machine. 70 trackers give 60 eyes plus the "others" eye (61 eyes).
 
-- [ ] **Task 14.2. Request classification in a real browser.** Load `dist/`, browse a
-  news site with ads, then open `chrome://extensions`, click "service worker" under
-  the extension and run, in its console:
-  `chrome.storage.session.get(null).then(console.log)`.
-  Expect one `tab:<id>` entry per open tab, with `top`, `site`, `incognito` and a
-  `counts` object whose keys are tracker domains from the dataset.
-  Then answer the open question from design section 9: **does
-  `webRequest.onBeforeRequest` fire for requests that a declarativeNetRequest rule
-  blocks?** Close a tracker (task 22), reload the page, and look at `counts` again.
-  If the closed tracker's count stays above 0, record "yes" here and nothing else
-  changes (R1.8 holds). If it drops to 0 or disappears, record "no" and implement
-  the fallback in design section 9: remember closed trackers seen on this site in
-  the history record and show them as closed.
-  - Result: _not run_
+## Checklist (task 28.1)
 
-- [ ] **Task 17.2. Popup fallback on a page that cannot be injected.** Open
-  `chrome://extensions` and click the toolbar icon. Expect the dark popup to open at
-  once with "No known trackers contacted this page." (or the list, on a page that
-  has any). Then navigate the same tab to an ordinary page such as
-  `https://example.com` and click the icon again. Expect the overlay, not the popup:
-  this confirms Chrome clears the tab-scoped popup on navigation (design section 6,
-  step 2). If the popup still opens, add a `tabs.onUpdated`-free fix: clear it from
-  the click handler with `action.setPopup({ tabId, popup: '' })` before injecting.
-  Also check what happens when `openPopup()` is refused (the "!" badge path): the
-  badge should show on the icon and the next click should open the popup.
-  - Result: _not run_
+| Area | Headless result | Still pending (needs a human) |
+|---|---|---|
+| Visuals: 12, 37, 61 eyes | Screenshots `docs/screenshots/eyes-12.png`, `eyes-37.png`, `eyes-61.png` checked against the steering: palette, small caps counter, serif type, no emoji, category iris colors and pupil shapes, clustering at the edges, bar kept clear, vignette and grain. 12 eyes: 0 in the calm ellipse; 37: 1 (2%); 61: 9 (14%), see Findings. | Judge the look on a real display and a GPU. |
+| Others eye (61 eyes) | Exactly one eye with the second lid line, ash, label lists the remaining 10 trackers by company. | |
+| Motion | Opening is staggered (0 of 12 open at 450 ms); eyes blink on their own and not in unison (at most 3 of 12 first blinks in the same half second); pupils drift when the pointer rests. | How the crowd "feels": speed, lag, nearness. |
+| Hover | Widens 12% (ratio 1.120). | |
+| Keyboard only | Shift+Tab from "Done" passes Manage, Sound, Close them all and reaches the eyes; Enter opens that eye's label; Escape closes the label first, then the overlay; focus ring screenshot looks right. | Keyboard feel with a screen reader. |
+| Reduced motion | All eyes open at once (12 of 12 at 450 ms), no blinking and no idle drift in 12 s; the normal-motion control shows both. | |
+| Sound | The toggle reads "Sound: on", is saved in `chrome.storage.local` and survives a reload. | **Listen**: hum, breaths, fade out; nothing loud; starts only after a click. |
+| Popup fallback | Injection into `chrome://extensions` is refused (`Cannot access a chrome:// URL`), which is the condition that triggers the popup path. | **Task 17.2**: click the real toolbar icon on `chrome://extensions`, then on `https://example.com`. |
+| Blocking | See "Closing an eye" below: all steps pass. | Look at DevTools Network on a real site. |
+| 61 eyes | Scene builds, layout is valid, others eye works. | Frame rate and 150 ms on a GPU (26.3). |
+| Resize | 1440 x 900 to 900 x 600 to 500 x 420 and back: all 37 eyes stay inside the viewport, off the bar, none overlapping. | |
+| Incognito | Covered by unit tests (history is never written for incognito tabs). | **Pending**: Chrome does not run extensions in incognito until "Allow in Incognito" is switched on; do that and confirm that nothing appears in the "also watching you at" lines afterwards. |
+| Dark and light pages | Both open with 37 eyes (`theme-dark.png`, `theme-light.png`): the dim and vignette hold on both. | |
+| Strict CSP page | `default-src 'none'; style-src 'self'; script-src 'none'`: the overlay opens, 12 eyes, styles applied (the bar sits at the bottom, 535 px wide). | |
+| Framesets | Overlay opens on the top document; trackers from both frames are counted (20 eyes). | |
+| PDFs | Injection into Chrome's built-in viewer works and the overlay opens over it. A PDF itself contacts no trackers, so it shows "No known trackers contacted this page." | |
+| Specimen label | Order of content as in the steering; "session recording" with the new sentence; stays inside the viewport for eyes at all four corners. | |
+| Closed state | Every eye settles to a seam at 50% opacity and is named "closed" for screen readers. | |
 
-- [ ] **Task 19.3. Visual check against the design steering.** Build, load unpacked,
-  and open the overlay on pages with about 12, 37 and 61 trackers (a public test
-  page, or a local HTML file that loads many listed tracker domains). At a
-  1440 x 900 window, take a screenshot of each and save them as
-  `docs/screenshots/eyes-12.png`, `eyes-37.png` and `eyes-61.png`. Check:
-  - Palette, small caps counter, serif type, no emoji, no glow that looks like a game HUD.
-  - Iris colors and pupil shapes match the table in `.kiro/steering/design.md`
-    (rust spokes, gold rings, violet slit with cross-hatch, verdigris oval, ash small).
-  - The almond shape, halo, hairlines, limbal ring and the specular highlight read well
-    at both the smallest (18 px) and the largest (90 px) radius.
-  - Eyes cluster toward the edges and leave the center calmer; none touch the bar.
-  - The vignette, desaturation and film grain are present and the grain is static.
-  - The "others" eye (more than 60 trackers) shows a faint second lid line.
-  - Closed eyes are a thin seam at half opacity.
-  - Result: _not run_
+### Closing an eye (tasks 14.2 and 22.3), headless run on 20 trackers
 
-- [ ] **Task 22.3. Closing an eye on a real site.** On a page with trackers, open the
-  overlay, click an eye, press "Close this eye". Expect the lids to squeeze shut, a
-  faint wisp of dust, the counter to drop by one. Reload the page, open the overlay
-  again: the eye must still be a closed seam (see also the open question in 14.2).
-  In DevTools, Network tab, filter on the tracker's domain: its requests must show as
-  "blocked" (status "(blocked:other)" or "net::ERR_BLOCKED_BY_CLIENT"). Open the
-  extension's settings page ("Manage"), press "Open again" for that tracker, reload:
-  its requests go through again. Then press "Close them all": eyes close one after
-  another about 120 ms apart, the room darkens a further step and reads "All N eyes
-  are closed."
-  - Also check: closing a tracker never blocks navigating to the tracker's own site
-    (open `https://doubleclick.net/` directly: it must load).
-  - Result: _not run_
+- Before closing, requests to the tracker fail with `ERR_NAME_NOT_RESOLVED` (the fixture
+  resolves nothing). "Close this eye" creates one dynamic rule: `requestDomains` the
+  tracker, `domainType: thirdParty`, no `main_frame`.
+- After a reload the requests to that tracker fail with `ERR_BLOCKED_BY_CLIENT`; all other
+  trackers are unchanged.
+- **Open question from design section 9: does `webRequest.onBeforeRequest` fire for requests
+  that a declarativeNetRequest rule blocks? Yes.** After the blocked reload the tab's counts
+  still held 39 requests for the closed tracker. R1.8 holds and no fallback is needed.
+- Opening the tracker's own site in a tab is not blocked (the error stays
+  `ERR_NAME_NOT_RESOLVED`, not `ERR_BLOCKED_BY_CLIENT`).
+- The reopened overlay reads "19 of 20 eyes open" and draws that eye closed.
+- "Open again" on the settings page removes the rule (0 rules left) and the requests go
+  through again.
+- "Close them all": the counter reads "All 20 eyes are closed." and a reload blocks all 20
+  trackers.
+
+## Findings
+
+Fixed in this pass:
+- **An eye closed during a session kept its old accessible name** ("... Press Enter for
+  details.") until the next reload. `aria-label` and `data-closed` are now updated as soon as
+  the eye is closed (test in `test/unit/closing.test.js`).
+- **Layout was slow at 61 eyes** (first call up to 112 ms): see Performance.
+
+Open, to carry into the README "Known limits" (task 29):
+- **The calm middle fills up with many eyes.** At 61 eyes on 1440 x 900, 9 eyes (14%) sit
+  inside the central ellipse. This is within the unit-test bound (under 25% in the worst of
+  10 seeds, under 15% on average) and follows "avoided unless nothing else fits", but the
+  middle of `eyes-61.png` is not calm. A hard exclusion with a smaller global scale would
+  keep it calm; this needs a steering decision first.
+- **Frame rate with many eyes is not verified on a GPU.** Headless software rendering gives
+  5 to 9 fps with 61 eyes (task 26.3).
+- **The first-frame time was over 150 ms in 4 of 6 headless runs** (same cause).
+- **Two harness runs showed an empty counter on a 12-tracker page** (one in the sound check,
+  one in the strict-CSP check, both in long multi-check runs) before the harness waited for
+  the service worker to settle. They did not come back in about 40 later scene starts. The
+  likely cause is the harness opening the page right after the worker started. If a real
+  profile ever shows "No known trackers" on a page that has trackers, treat it as a bug in
+  the first-requests path.
+- **The blink check has a resolution of about 0.2 to 0.3 s** (the DevTools reads are that
+  slow), so "not in unison" means no more than a third of the eyes within the same half
+  second. The pure-core tests check the exact blink times.
+
+## Still pending, needs a human
+
+- [ ] **Task 1.3. Load unpacked.** `chrome://extensions`, Developer mode, "Load unpacked",
+  select `dist/`. Expect no entries under "Errors" and a toolbar icon titled "Who is
+  watching this page?". (Headless: the extension loads with `--load-extension` and its
+  service worker runs, but the Errors panel was not looked at.)
+- [ ] **Task 17.2. The real toolbar click.** On `chrome://extensions` click the icon: the
+  dark popup opens at once. Navigate the same tab to `https://example.com` and click again:
+  the overlay opens, not the popup (design section 6, step 2). If the popup still opens,
+  clear it from the click handler with `action.setPopup({ tabId, popup: '' })` before
+  injecting. Also check what happens when `openPopup()` is refused (the "!" badge path).
+- [ ] **Sound by ear** (task 23): hum and breaths are soft, nothing sudden, nothing before
+  the first click, fade out of about 1.5 s on "Done" and when the last eye shuts.
+- [ ] **Keyboard feel and screen reader** (R11.7): the order, the labels read aloud, the
+  focus ring.
+- [ ] **Incognito**, see the table.
+- [ ] **Frame rate and open time on a GPU** (task 26.3).
+- [ ] **Network tab of the service worker** on a normal profile (optional second look at
+  task 27).
 
 ## Performance (task 26)
 
