@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 import fc from 'fast-check';
-import { pupilOffset, nextBlinkDelay, easeOutCubic } from '../../src/core/eye-math.js';
+import { pupilOffset, nextBlinkDelay, easeOutCubic, lidGeometry } from '../../src/core/eye-math.js';
 
 const RUNS = { numRuns: 500 };
 const coord = fc.oneof(fc.double({ min: -1e6, max: 1e6, noNaN: true }), fc.double({ noNaN: true }), fc.constantFrom(0, Infinity, -Infinity));
@@ -47,5 +47,41 @@ describe('eye-math properties', () => {
       }),
       RUNS
     );
+  });
+});
+
+describe('lidGeometry properties', () => {
+  const nums = (s) => (s.match(/-?\d+(\.\d+)?/g) || []).map(Number);
+
+  it('always produces finite coordinates inside a sane box', () => {
+    fc.assert(
+      fc.property(fc.double({ min: -2, max: 3, noNaN: true }), (o) => {
+        const g = lidGeometry(o);
+        return [g.almond, g.lids, g.hair, g.extra].every((s) => nums(s).every((v) => Number.isFinite(v) && Math.abs(v) <= 1.5));
+      }),
+      RUNS
+    );
+  });
+
+  it('the upper edge only rises and the lower edge only falls as the eye opens', () => {
+    // almond = M-1 0 C -0.35 uy 0.35 uy 1 0 C 0.35 ly -0.35 ly -1 0 Z, so uy is number 3 and ly number 9.
+    const heights = (o) => {
+      const v = nums(lidGeometry(o).almond);
+      return { uy: v[3], ly: v[9] };
+    };
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (a, b) => {
+        const [lo, hi] = a <= b ? [a, b] : [b, a];
+        return heights(hi).uy <= heights(lo).uy + 1e-9 && heights(hi).ly >= heights(lo).ly - 1e-9;
+      }),
+      RUNS
+    );
+  });
+
+  it('upper and lower edges meet at the seam when closed, and are apart when open', () => {
+    const v0 = nums(lidGeometry(0).almond);
+    const v1 = nums(lidGeometry(1).almond);
+    if (v0[3] !== v0[9]) throw new Error('closed lids do not meet');
+    if (!(v1[3] < v1[9])) throw new Error('open lids are not apart');
   });
 });

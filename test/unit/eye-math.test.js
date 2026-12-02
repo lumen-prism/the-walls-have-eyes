@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pupilOffset, nextBlinkDelay, isDoubleBlink, easeOutCubic, lerp } from '../../src/core/eye-math.js';
+import { pupilOffset, nextBlinkDelay, isDoubleBlink, easeOutCubic, lerp, lidGeometry } from '../../src/core/eye-math.js';
 
 const origin = { x: 0, y: 0 };
 
@@ -91,5 +91,41 @@ describe('easeOutCubic and lerp', () => {
     expect(lerp(10, 20, 1)).toBe(20);
     expect(lerp(10, 20, 0.12)).toBeCloseTo(11.2, 12);
     expect(lerp(5, -5, 0.5)).toBe(0);
+  });
+});
+
+describe('lidGeometry', () => {
+  it('draws the almond of the visual steering when fully open', () => {
+    expect(lidGeometry(1).almond).toBe('M-1 0C-0.35 -0.7 0.35 -0.7 1 0C0.35 0.55 -0.35 0.55 -1 0Z');
+  });
+
+  it('closes to one seam: upper and lower edges coincide', () => {
+    const closed = lidGeometry(0);
+    expect(closed.almond).toBe('M-1 0C-0.35 0.1 0.35 0.1 1 0C0.35 0.1 -0.35 0.1 -1 0Z');
+    // The lid bands collapse onto the seam (no thickness, no overhang).
+    expect(closed.lids).toContain('L1 0C0.38 0.1 -0.38 0.1 -1 0Z');
+  });
+
+  it('is halfway between seam and open at 0.5', () => {
+    expect(lidGeometry(0.5).almond).toBe('M-1 0C-0.35 -0.3 0.35 -0.3 1 0C0.35 0.325 -0.35 0.325 -1 0Z');
+  });
+
+  it('puts the lid bands outside the almond by the lid thickness when open', () => {
+    // Outer control height = inner control height - thickness / 0.75.
+    expect(lidGeometry(1).lids).toContain('L1.07 0C0.38 -0.967 -0.38 -0.967 -1.07 0Z');
+  });
+
+  it('adds the faint second line for the others eye above the upper lid', () => {
+    expect(lidGeometry(1).extra).toBe('M-1.02 0C-0.38 -0.9 0.38 -0.9 1.02 0');
+  });
+
+  it('clamps openness and treats non-numbers as closed', () => {
+    expect(lidGeometry(5)).toEqual(lidGeometry(1));
+    expect(lidGeometry(-1)).toEqual(lidGeometry(0));
+    expect(lidGeometry(NaN)).toEqual(lidGeometry(0));
+  });
+
+  it('never prints negative zero', () => {
+    expect(JSON.stringify(lidGeometry(0))).not.toContain('-0 ');
   });
 });

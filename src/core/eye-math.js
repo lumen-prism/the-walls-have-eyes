@@ -80,3 +80,48 @@ export function easeOutCubic(t) {
 export function lerp(a, b, t) {
   return a + (b - a) * t;
 }
+
+/** Control point heights of the almond when fully open (visual steering): upper -0.70, lower 0.55. */
+export const UPPER_CP_OPEN = -0.7;
+export const LOWER_CP_OPEN = 0.55;
+/** Control point height of both lids when closed: they meet in one slightly curved seam. */
+export const SEAM_CP = 0.1;
+/** How far the filled lids extend beyond the almond edge when fully open, in eye radii. */
+export const LID_THICKNESS = 0.2;
+/** How far the lids extend past the corners of the eye when fully open, in eye radii. */
+export const LID_OVERHANG = 0.07;
+
+// Rounds to three decimals so the path strings stay short and stable.
+const n = (v) => String(Math.round(v * 1000) / 1000 + 0);
+
+/**
+ * Path data for the lids of one eye, for an openness value. Coordinates are in
+ * eye radii, with the eye centered at the origin and spanning x from -1 to 1.
+ * One number drives everything: 1 is fully open, 0 is closed. When closed, the
+ * almond and both lids have no area and only the seam curve (the almond outline) remains.
+ * @param {number} openness Lid openness, clamped to [0, 1].
+ * @returns {{almond: string, lids: string, hair: string, extra: string}}
+ *   `almond` is the eye opening (also the clip shape), `lids` the two filled lid
+ *   bands, `hair` the etched hairlines inside the sclera, and `extra` the faint
+ *   second lid line used by the "others" eye.
+ */
+export function lidGeometry(openness) {
+  const o = Math.min(Math.max(Number.isFinite(openness) ? openness : 0, 0), 1);
+  const uy = lerp(SEAM_CP, UPPER_CP_OPEN, o);
+  const ly = lerp(SEAM_CP, LOWER_CP_OPEN, o);
+  const t = (LID_THICKNESS * o) / 0.75;
+  const ext = LID_OVERHANG * o;
+  const upperEdge = `M-1 0C-0.35 ${n(uy)} 0.35 ${n(uy)} 1 0`;
+  const lowerEdge = `M-1 0C-0.35 ${n(ly)} 0.35 ${n(ly)} 1 0`;
+  return {
+    almond: `M-1 0C-0.35 ${n(uy)} 0.35 ${n(uy)} 1 0C0.35 ${n(ly)} -0.35 ${n(ly)} -1 0Z`,
+    lids:
+      `${upperEdge}L${n(1 + ext)} 0C0.38 ${n(uy - t)} -0.38 ${n(uy - t)} ${n(-1 - ext)} 0Z` +
+      `${lowerEdge}L${n(1 + ext)} 0C0.38 ${n(ly + t)} -0.38 ${n(ly + t)} ${n(-1 - ext)} 0Z`,
+    hair:
+      `M-0.86 0C-0.3 ${n(uy * 0.8)} 0.3 ${n(uy * 0.8)} 0.86 0` +
+      `M-0.7 0C-0.25 ${n(uy * 0.58)} 0.25 ${n(uy * 0.58)} 0.7 0` +
+      `M-0.8 0C-0.3 ${n(ly * 0.72)} 0.3 ${n(ly * 0.72)} 0.8 0`,
+    extra: `M-1.02 0C-0.38 ${n(uy - 0.2 * o)} 0.38 ${n(uy - 0.2 * o)} 1.02 0`
+  };
+}
