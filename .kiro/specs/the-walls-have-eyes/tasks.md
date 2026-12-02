@@ -37,9 +37,9 @@ Rules for the builder:
   - [x] 5.2 Property tests P1, P2, P3 using generated labels and the fixture PSL.
   - _Requirements: R1.1_ _Properties: P1, P2, P3_
 
-- [ ] 6. `core/match.js`
+- [x] 6. `core/match.js`
   - [x] 6.1 `buildIndex`, `lookup`. Unit tests: exact match, subdomain, deep subdomain, longest suffix wins (`fonts.googleapis.com` over `googleapis.com`), unlisted host, host that merely ends with a listed name (`notgoogle-analytics.com` must not match).
-  - [ ] 6.2 Property tests P4, P5, P6.
+  - [x] 6.2 Property tests P4, P5, P6.
   - _Requirements: R1.2, R1.3_ _Properties: P4, P5, P6_
 
 - [ ] 7. `core/aggregate.js`
