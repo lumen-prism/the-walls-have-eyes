@@ -74,7 +74,7 @@ Rules for the builder:
 ## Phase C. Background
 
 - [ ] 13. Chrome fakes and tab store
-  - [ ] 13.1 `test/fixtures/fake-chrome.js`: in-memory `storage.session`, `storage.local`, `declarativeNetRequest` (with the option to reject), `tabs`, `action`, `scripting`, `runtime.onMessage` hub.
+  - [x] 13.1 `test/fixtures/fake-chrome.js`: in-memory `storage.session`, `storage.local`, `declarativeNetRequest` (with the option to reject), `tabs`, `action`, `scripting`, `runtime.onMessage` hub.
   - [ ] 13.2 `background/tab-store.js` (read, write-behind cache, flush, delete) with tests: counts survive a simulated worker restart, flush after 250 ms, delete on tab removal.
   - _Requirements: R1.5, R1.7_
 
