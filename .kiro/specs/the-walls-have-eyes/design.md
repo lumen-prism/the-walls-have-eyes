@@ -213,7 +213,7 @@ Unit tests (examples, edge cases) and property tests (fast-check, at least 200 r
 |---|---|---|
 | P1 | `etld1(etld1(h)) === etld1(h)` | domain |
 | P2 | `h === etld1(h)` or `h` ends with `"." + etld1(h)` | domain |
-| P3 | `isThirdParty(a, b) === isThirdParty(b, a)`; any host and any subdomain of it are never third-party to each other | domain |
+| P3 | `isThirdParty(a, b) === isThirdParty(b, a)`; any host and any subdomain of it are never third-party to each other, provided neither is a public suffix (a wildcard rule such as `*.kobe.jp` makes `a.kobe.jp` a public suffix, so it is a different site from `kobe.jp`) | domain |
 | P4 | For every listed domain `d` and any extra leading labels `p`, `lookup(p + "." + d)` has the same owner as `lookup(d)`, unless a more specific listed domain exists | match |
 | P5 | `lookup` returns the longest listed suffix of the host | match |
 | P6 | `lookup` of a host that has no listed suffix is `null` | match |
