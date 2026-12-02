@@ -123,10 +123,16 @@ describe('recordVisit', () => {
     expect(Object.keys(h)).toEqual(['C', 'A', 'D']);
   });
 
-  it('never drops an owner seen on the current visit', () => {
+  it('keeps the cap even when one visit names more owners than the cap (counterexample found by P9)', () => {
+    const caps = { sitesPerOwner: 20, maxOwners: 5 };
+    const h = recordVisit({}, ['A', 'A ', 'Aa', 'Ab', 'Ac', 'A  '], 'a.com', caps);
+    expect(Object.keys(h)).toHaveLength(5);
+  });
+
+  it('keeps the first-listed (busiest) owners when a single visit exceeds the cap', () => {
     const caps = { sitesPerOwner: 20, maxOwners: 2 };
-    const h = recordVisit({ A: ['x.com'] }, ['B', 'C', 'D'], 'y.com', caps);
-    expect(Object.keys(h).sort()).toEqual(['B', 'C', 'D']);
+    const h = recordVisit({ Old: ['x.com'] }, ['B', 'C', 'D'], 'y.com', caps);
+    expect(Object.keys(h).sort()).toEqual(['B', 'C']);
   });
 });
 

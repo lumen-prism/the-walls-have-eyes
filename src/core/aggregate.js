@@ -92,7 +92,8 @@ export function summarize(tab, index, closed) {
 /**
  * Records that a site was visited while these companies were watching.
  * Keeps at most `caps.sitesPerOwner` sites per company (newest first, no
- * duplicates) and at most `caps.maxOwners` companies (oldest dropped first;
+ * duplicates) and at most `caps.maxOwners` companies (oldest dropped first,
+ * and if one visit alone exceeds the cap the last-listed owners go first;
  * companies named by an integer-like string count as oldest-by-number, a limit
  * of JavaScript object key order).
  * @param {Object<string, string[]>} history The stored history.
@@ -104,23 +105,14 @@ export function summarize(tab, index, closed) {
 export function recordVisit(history, owners, site, caps = HISTORY_CAPS) {
   if (!site || !Array.isArray(owners) || owners.length === 0) return { ...history };
   const next = { ...history };
-  for (const owner of new Set(owners)) {
+  // Insert in reverse so the first-listed (busiest) owner is the newest key.
+  for (const owner of [...new Set(owners)].reverse()) {
     const previous = next[owner] || [];
     delete next[owner];
     next[owner] = [site, ...previous.filter((s) => s !== site)].slice(0, caps.sitesPerOwner);
   }
   const keys = Object.keys(next);
-  const excess = keys.length - caps.maxOwners;
-  if (excess > 0) {
-    const current = new Set(owners);
-    let dropped = 0;
-    for (const key of keys) {
-      if (dropped >= excess) break;
-      if (current.has(key)) continue;
-      delete next[key];
-      dropped += 1;
-    }
-  }
+  for (const key of keys.slice(0, Math.max(0, keys.length - caps.maxOwners))) delete next[key];
   return next;
 }
 
