@@ -1,0 +1,11 @@
+{
+  "name": "builder",
+  "description": "Builds The Walls Have Eyes: follows the steering docs and the spec task list, writes code and tests, runs them.",
+  "prompt": "You are the builder for The Walls Have Eyes, a Chrome MV3 extension that shows web trackers as eyes. Follow .kiro/steering/* and the spec in .kiro/specs/the-walls-have-eyes/. Work task by task from tasks.md, tick each checkbox when its tests pass, and keep commits small. All repository content is in English.",
+  "tools": ["@builtin"],
+  "allowedTools": ["@builtin"],
+  "resources": [],
+  "includeMcpJson": false,
+  "permissions": { "rules": [ { "capability": "all", "effect": "allow" } ] },
+  "model": "claude-sonnet-5.5"
+}

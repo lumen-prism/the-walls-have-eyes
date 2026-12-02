@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run tests when source or tests change",
+      "description": "Runs the unit and property tests after a file under src/ or test/ is saved. On failure the last 40 lines go to the agent as an error.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)(src|test)/.*\\.(js|mjs|json)$",
+      "timeout": 180,
+      "action": {
+        "type": "command",
+        "command": "if [ ! -f package.json ]; then echo 'package.json not created yet (task 1.1), skipping tests'; exit 0; fi; out=$(npm test --silent 2>&1) || { echo \"$out\" | tail -40 >&2; exit 1; }; echo 'npm test: all tests passed'"
+      }
+    }
+  ]
+}

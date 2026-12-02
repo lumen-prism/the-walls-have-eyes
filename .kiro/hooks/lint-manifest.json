@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Lint manifest.json for MV3 and least privilege",
+      "description": "After manifest.json is saved, checks Manifest V3, the exact permission set from requirement R9.5, no default_popup and no remote URLs.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)manifest\\.json$",
+      "timeout": 30,
+      "action": {
+        "type": "command",
+        "command": "if [ ! -f scripts/lint-manifest.mjs ]; then echo 'scripts/lint-manifest.mjs not created yet (task 2.1), skipping'; exit 0; fi; out=$(node scripts/lint-manifest.mjs 2>&1) || { echo \"$out\" >&2; exit 1; }; echo 'manifest lint: ok'"
+      }
+    }
+  ]
+}

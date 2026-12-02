@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Regenerate tracker snapshot when the build script changes",
+      "description": "When scripts/build-trackers.mjs is saved, asks the agent to rebuild the snapshots, verify attribution and licenses, and run the tests.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)scripts/build-trackers\\.mjs$",
+      "action": {
+        "type": "agent",
+        "prompt": "scripts/build-trackers.mjs was just saved. Do the following and report briefly:\n1. Run `npm run build:data`. If there is no network, run it with `--tds` and `--psl` pointing at local copies, or tell me the data could not be refreshed. Never edit src/data/*.snapshot.json by hand.\n2. Run the build twice and confirm the second run produces byte-identical files (`git diff --stat` must show no further change). The output must contain no timestamps.\n3. Confirm both snapshots are under 100 KB and report the tracker count and the number of trackers per category (advertising, analytics, replay, social, other) compared with the previous snapshot in git.\n4. Confirm src/data/ATTRIBUTION.md still names DuckDuckGo, CC BY-NC-SA 4.0, the Public Suffix List and MPL-2.0, and still lists the changes made to the data. Update it if the transformation changed.\n5. Run `npm test` and fix any failure caused by the change.\nIf the category mapping changed, check it still matches requirement R10.4 in .kiro/specs/the-walls-have-eyes/requirements.md and update the spec first if the change is intended."
+      }
+    }
+  ]
+}
