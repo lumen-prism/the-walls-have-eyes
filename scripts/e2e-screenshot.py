@@ -10,15 +10,33 @@ Run `npm run build` first.
 
   python3 scripts/e2e-screenshot.py --url https://www.huffpost.com/ --prefix after
 
+Exact scenes (tasks 19.3, 26.1, 28.1). With --trackers N the script serves a small local news-like
+page that requests N distinct tracker domains from the bundled dataset (a mix of the five
+categories, uneven request counts) and blocks all name resolution except 127.0.0.1, so nothing
+leaves the machine and the counts are exact: N trackers give N eyes, or 60 eyes plus the
+"others" eye from 61 trackers on.
+
+  python3 scripts/e2e-screenshot.py --trackers 37 --prefix eyes-37 --minimal --steps ''
+  python3 scripts/e2e-screenshot.py --trackers 70 --prefix perf --steps measure
+
+The `measure` step prints the time from the toolbar-click path to the first frame with the
+overlay in the page, and the frame rate with the overlay open, next to a baseline without it.
+Headless Chromium paints in software, so the frame rates are a pessimistic bound.
+
 Screenshots go to docs/screenshots/<prefix>-<step>.png. The browser profile is a temporary
 directory that is removed at the end. Nothing is sent anywhere by the extension; the page
 itself is the only thing that uses the network.
 """
 import argparse
 import asyncio
+import functools
+import http.server
+import json
+import math
 import os
 import shutil
 import tempfile
+import threading
 
 from playwright.async_api import async_playwright
 
@@ -37,8 +55,113 @@ def parse_args():
     p.add_argument('--height', type=int, default=900)
     p.add_argument('--settle', type=int, default=9000, help='ms to let the page load its trackers')
     p.add_argument('--steps', default='open,look,near,poke,label,closeall',
-                   help='comma list of: open look near poke label closeall')
+                   help='comma list of: open look near poke label closeall measure')
+    p.add_argument('--trackers', type=int, default=0,
+                   help='serve a local page with exactly this many tracker domains instead of --url (offline)')
+    p.add_argument('--minimal', action='store_true',
+                   help='skip the page and opening shots and save the open scene as <prefix>.png')
     return p.parse_args()
+
+
+CATEGORY_PATTERN = ['advertising', 'advertising', 'analytics', 'replay', 'advertising', 'analytics', 'social', 'other',
+                    'advertising', 'analytics', 'replay', 'social']
+
+
+def pick_trackers(n):
+    """n distinct listed domains with a mix of categories, chosen deterministically from the snapshot."""
+    with open(os.path.join(ROOT, 'src', 'data', 'trackers.snapshot.json'), encoding='utf-8') as f:
+        trackers = json.load(f)['trackers']
+    by_category = {}
+    for domain in sorted(trackers):
+        by_category.setdefault(trackers[domain][1], []).append(domain)
+    cursors = {c: 0 for c in by_category}
+    chosen = []
+    i = 0
+    while len(chosen) < n:
+        category = CATEGORY_PATTERN[i % len(CATEGORY_PATTERN)]
+        i += 1
+        pool = by_category[category]
+        # A stride spreads the picks over the sorted list, so they come from many owners.
+        domain = pool[(cursors[category] * 13 + 3) % len(pool)]
+        cursors[category] += 1
+        if domain not in chosen:
+            chosen.append(domain)
+    return chosen
+
+
+def fixture_page(domains):
+    """A news-like page whose images request the given tracker domains, a different number of times each."""
+    images = []
+    for i, domain in enumerate(domains):
+        count = max(1, int(70 / (i + 1) ** 0.85)) + (i * 5) % 4
+        images.extend(f'<img src="https://{domain}/p{k}.gif" width="1" height="1" alt="">' for k in range(count))
+    paragraphs = ''.join(
+        '<p>The council met on Tuesday evening to discuss the new tram line. Residents spoke for and against, '
+        'and the vote was put off until the spring. A final report is expected before the end of the year.</p>'
+        for _ in range(14))
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Local news fixture</title>
+<style>body{{margin:0;font:18px/1.55 Georgia,serif;color:#222;background:#f4f1ea}}
+header{{position:sticky;top:0;background:#fff;border-bottom:1px solid #ccc;padding:14px 24px;font-weight:bold}}
+main{{max-width:680px;margin:0 auto;padding:24px}}h1{{font-size:34px;line-height:1.15}}img{{position:absolute;left:-9px}}</style>
+</head><body><header>The Evening Ledger</header><main><h1>Tram line vote put off until spring</h1>{paragraphs}</main>
+{''.join(images)}</body></html>"""
+
+
+def serve_fixture(domains):
+    """Serves the fixture page on 127.0.0.1 in a thread. Returns (server, url, temp_dir)."""
+    directory = tempfile.mkdtemp(prefix='twhe-fixture-')
+    with open(os.path.join(directory, 'index.html'), 'w', encoding='utf-8') as f:
+        f.write(fixture_page(domains))
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a, **k):
+            pass
+
+    handler = functools.partial(Quiet, directory=directory)
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f'http://127.0.0.1:{server.server_address[1]}/', directory
+
+
+async def counter_text(cdp):
+    """The text of the aria-live counter in the bar."""
+    flat = await cdp.send('DOM.getFlattenedDocument', {'depth': -1, 'pierce': True})
+    texts = {}
+    for n in flat['nodes']:
+        if n.get('nodeType') == 3:
+            texts[n['parentId']] = texts.get(n['parentId'], '') + n.get('nodeValue', '')
+    for node in flat['nodes']:
+        attrs = dict(zip(node.get('attributes', [])[::2], node.get('attributes', [])[1::2]))
+        if attrs.get('aria-live') == 'polite':
+            return texts.get(node['nodeId'], '').strip()
+    return None
+
+
+FRAME_SAMPLER = """(ms) => new Promise((resolve) => {
+  const stamps = [];
+  const stop = performance.now() + ms;
+  const tick = (t) => { stamps.push(t); if (t < stop) requestAnimationFrame(tick); else resolve(stamps); };
+  requestAnimationFrame(tick);
+})"""
+
+
+def frame_stats(stamps):
+    gaps = sorted(b - a for a, b in zip(stamps, stamps[1:]))
+    if not gaps:
+        return {}
+    total = stamps[-1] - stamps[0]
+    return {'fps': round(1000 * len(gaps) / total, 1), 'median_ms': round(gaps[len(gaps) // 2], 1),
+            'p95_ms': round(gaps[int(len(gaps) * 0.95)], 1), 'worst_ms': round(gaps[-1], 1), 'frames': len(gaps)}
+
+
+async def sample_frames(page, args, ms=4000):
+    """Frame statistics over `ms` while the pointer sweeps across the viewport."""
+    sampler = asyncio.ensure_future(page.evaluate(FRAME_SAMPLER, ms))
+    t = 0
+    while not sampler.done():
+        t += 1
+        await page.mouse.move(args.width / 2 + 420 * math.cos(t / 9), args.height / 2 + 300 * math.sin(t / 9))
+        await asyncio.sleep(0.03)
+    return frame_stats(await sampler)
 
 
 async def eye_boxes(cdp):
@@ -78,40 +201,84 @@ async def button_center(cdp, text):
 
 async def main():
     args = parse_args()
-    steps = set(args.steps.split(','))
+    steps = set(filter(None, args.steps.split(',')))
     os.makedirs(args.out, exist_ok=True)
     profile = tempfile.mkdtemp(prefix='twhe-profile-')
     shot_path = lambda name: os.path.join(args.out, f'{args.prefix}-{name}.png')
+    browser_args = [f'--disable-extensions-except={args.dist}', f'--load-extension={args.dist}']
+    server = fixture_dir = None
+    url = args.url
+    if args.trackers:
+        domains = pick_trackers(args.trackers)
+        server, url, fixture_dir = serve_fixture(domains)
+        # Nothing but the local fixture can be reached: the tracker requests fail at name resolution,
+        # which is enough for the extension to count them.
+        browser_args.append('--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1')
+        args.settle = min(args.settle, 3000)
+        print(f'fixture page with {len(domains)} tracker domains at {url}')
     try:
         async with async_playwright() as p:
             ctx = await p.chromium.launch_persistent_context(
                 profile, executable_path=args.chromium, headless=True,
-                args=[f'--disable-extensions-except={args.dist}', f'--load-extension={args.dist}'],
-                viewport={'width': args.width, 'height': args.height})
+                args=browser_args, viewport={'width': args.width, 'height': args.height})
             sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event('serviceworker')
             page = await ctx.new_page()
-            await page.goto(args.url, wait_until='domcontentloaded', timeout=60000)
+            await page.goto(url, wait_until='domcontentloaded', timeout=60000)
             await page.wait_for_timeout(args.settle)
-            await page.screenshot(path=shot_path('00-page'))
+            if not args.minimal:
+                await page.screenshot(path=shot_path('00-page'))
 
-            tab_id = await sw.evaluate("""async () => {
+            baseline = await sample_frames(page, args) if 'measure' in steps else None
+
+            # Watch for the host element and the first frame after it, on the page's own clock (epoch ms).
+            await page.evaluate("""() => {
+                window.__twhe = { added: null, frame: null };
+                new MutationObserver((records, observer) => {
+                    for (const r of records) for (const n of r.addedNodes) {
+                        if (n.nodeType === 1 && !window.__twhe.added) {
+                            window.__twhe.added = Date.now();
+                            requestAnimationFrame(() => requestAnimationFrame(() => { window.__twhe.frame = Date.now(); }));
+                            observer.disconnect();
+                        }
+                    }
+                }).observe(document.documentElement, { childList: true, subtree: true });
+            }""")
+            started = await sw.evaluate("""async () => {
                 const tabs = await chrome.tabs.query({});
                 const tab = tabs.find((t) => t.url && t.url.startsWith('http'));
+                const t0 = Date.now();
+                // The same path as the toolbar click: inject, then ask the overlay to toggle.
                 await chrome.scripting.executeScript({target: {tabId: tab.id}, files: ['content/overlay.js']});
                 await chrome.tabs.sendMessage(tab.id, {type: 'toggle'});
-                return tab.id;
+                return {tabId: tab.id, t0, t1: Date.now()};
             }""")
-            print('overlay opened in tab', tab_id)
+            print('overlay opened in tab', started['tabId'])
             cdp = await ctx.new_cdp_session(page)
             await cdp.send('DOM.enable')
+            seen = await page.evaluate("() => new Promise((r) => { const w = () => window.__twhe.frame ? r(window.__twhe) : setTimeout(w, 5); w(); })")
 
             await page.mouse.move(args.width / 2, args.height / 2)
-            await page.wait_for_timeout(700)
-            await page.screenshot(path=shot_path('01-opening'))
-            await page.wait_for_timeout(4500)
-            await page.screenshot(path=shot_path('02-open'))
+            if not args.minimal:
+                await page.wait_for_timeout(700)
+                await page.screenshot(path=shot_path('01-opening'))
+                await page.wait_for_timeout(3800)
+            else:
+                await page.wait_for_timeout(4500)
+            if 'open' in steps or args.minimal:
+                await page.screenshot(path=args.out + os.sep + (f'{args.prefix}.png' if args.minimal else f'{args.prefix}-02-open.png'))
             boxes = await eye_boxes(cdp)
             print('eyes in the scene:', len(boxes))
+            print('counter:', await counter_text(cdp))
+
+            if 'measure' in steps:
+                with_overlay = await sample_frames(page, args)
+                print('measure', json.dumps({
+                    'eyes': len(boxes),
+                    'click_path_ms': {'injected_and_toggled': started['t1'] - started['t0'],
+                                      'host_in_page': seen['added'] - started['t0'],
+                                      'first_frame_after_host': seen['frame'] - started['t0']},
+                    'frames_without_overlay': baseline,
+                    'frames_with_overlay': with_overlay}))
 
             if 'look' in steps:
                 await page.mouse.move(180, 140, steps=12)
@@ -158,6 +325,10 @@ async def main():
             await ctx.close()
     finally:
         shutil.rmtree(profile, ignore_errors=True)
+        if server:
+            server.shutdown()
+        if fixture_dir:
+            shutil.rmtree(fixture_dir, ignore_errors=True)
     print('screenshots in', args.out)
 
 
