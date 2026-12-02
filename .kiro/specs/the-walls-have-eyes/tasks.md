@@ -110,7 +110,7 @@ Rules for the builder:
   - _Requirements: R3.3 to R3.7, R11.7_
 
 - [ ] 20. Motion
-  - [ ] 20.1 Single `requestAnimationFrame` loop with per-eye state; staggered opening; ease-out. Pause on `document.hidden`. Unit-test the state machine with a fake clock and fake rAF (open, blink, close, pause).
+  - [x] 20.1 Single `requestAnimationFrame` loop with per-eye state; staggered opening; ease-out. Pause on `document.hidden`. Unit-test the state machine with a fake clock and fake rAF (open, blink, close, pause).
   - [ ] 20.2 Pupil tracking with lerp and clamping, idle drift after 3 s, randomized blink timing from a seeded PRNG, hover and focus widening. Tests: pupil stays inside its ellipse for synthetic pointer events, no two eyes share a blink time in a 20-eye run.
   - [ ] 20.3 `prefers-reduced-motion` branch. Tests with a mocked `matchMedia`: all eyes open at once, no blink events, no drift.
   - _Requirements: R4.1 to R4.7_
