@@ -125,3 +125,46 @@ export function lidGeometry(openness) {
     extra: `M-1.02 0C-0.38 ${n(uy - 0.2 * o)} 0.38 ${n(uy - 0.2 * o)} 1.02 0`
   };
 }
+
+/** Share of the pupil's travel ellipse that the idle drift uses, so it stays well inside the eye. */
+const DRIFT_SPAN = 0.7;
+
+/**
+ * Where the pupil rests while the cursor is still: a slow, smooth wander made of a few
+ * sine waves. It always lies inside the travel ellipse.
+ * @param {number} tMs Time in milliseconds.
+ * @param {number} phase A per-eye offset, so eyes do not wander together.
+ * @returns {{x: number, y: number}} Offset in eye radii (multiply by r for pixels).
+ */
+export function driftOffset(tMs, phase) {
+  const x = (Math.sin(tMs * 0.00031 + phase) + 0.5 * Math.sin(tMs * 0.00071 + 2.3 * phase)) / 1.5;
+  const y = (Math.sin(tMs * 0.00043 + 1.7 * phase) + 0.5 * Math.sin(tMs * 0.00089 + phase)) / 1.5;
+  return { x: x * DRIFT_SPAN * PUPIL_MAX_X, y: y * DRIFT_SPAN * PUPIL_MAX_Y };
+}
+
+/**
+ * When and how fast an eye opens. The start delay is random up to 2.5 s but leans
+ * on size, so the biggest eyes tend to open last and the crowd builds. The lid
+ * parts over 1.2 to 2.4 s.
+ * @param {number} sizeRank 0 for the smallest eye, 1 for the biggest.
+ * @param {number} randDelay A number in [0, 1) from a seeded generator.
+ * @param {number} randDuration A number in [0, 1) from a seeded generator.
+ * @returns {{delay: number, duration: number}} Milliseconds.
+ */
+export function openingTiming(sizeRank, randDelay, randDuration) {
+  const clamp01 = (v) => Math.min(Math.max(Number.isFinite(v) ? v : 0, 0), 1);
+  return {
+    delay: 2500 * clamp01(0.6 * clamp01(sizeRank) + 0.4 * clamp01(randDelay)),
+    duration: 1200 + 1200 * clamp01(randDuration)
+  };
+}
+
+/**
+ * Lid openness during one blink.
+ * @param {number} progress Blink progress from 0 to 1.
+ * @returns {number} 1 at the start and end, 0 at the middle, when the eye is shut.
+ */
+export function blinkOpenness(progress) {
+  const p = Math.min(Math.max(progress, 0), 1);
+  return 1 - Math.sin(Math.PI * p);
+}

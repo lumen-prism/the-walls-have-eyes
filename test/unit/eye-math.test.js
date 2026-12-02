@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pupilOffset, nextBlinkDelay, isDoubleBlink, easeOutCubic, lerp, lidGeometry } from '../../src/core/eye-math.js';
+import { pupilOffset, nextBlinkDelay, isDoubleBlink, easeOutCubic, lerp, lidGeometry, driftOffset, openingTiming, blinkOpenness } from '../../src/core/eye-math.js';
 
 const origin = { x: 0, y: 0 };
 
@@ -127,5 +127,48 @@ describe('lidGeometry', () => {
 
   it('never prints negative zero', () => {
     expect(JSON.stringify(lidGeometry(0))).not.toContain('-0 ');
+  });
+});
+
+describe('driftOffset', () => {
+  it('gives fixed values for fixed inputs', () => {
+    const d = driftOffset(1000, 0);
+    expect(d.x).toBeCloseTo(((Math.sin(0.31) + 0.5 * Math.sin(0.71)) / 1.5) * 0.7 * 0.22, 12);
+    expect(d.y).toBeCloseTo(((Math.sin(0.43) + 0.5 * Math.sin(0.89)) / 1.5) * 0.7 * 0.12, 12);
+  });
+
+  it('moves slowly: a tenth of a second changes it by a tiny amount', () => {
+    const a = driftOffset(5000, 1);
+    const b = driftOffset(5100, 1);
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(0.002);
+  });
+
+  it('differs between eyes with different phases', () => {
+    expect(driftOffset(5000, 0)).not.toEqual(driftOffset(5000, 2));
+  });
+});
+
+describe('openingTiming', () => {
+  it('stays within 0 to 2.5 s of delay and 1.2 to 2.4 s of duration', () => {
+    expect(openingTiming(0, 0, 0)).toEqual({ delay: 0, duration: 1200 });
+    expect(openingTiming(1, 1, 1)).toEqual({ delay: 2500, duration: 2400 });
+    expect(openingTiming(0.5, 0.5, 0.5)).toEqual({ delay: 1250, duration: 1800 });
+  });
+
+  it('makes the biggest eyes open later, for the same dice roll', () => {
+    expect(openingTiming(1, 0.3, 0).delay).toBeGreaterThan(openingTiming(0, 0.3, 0).delay);
+  });
+
+  it('clamps bad input', () => {
+    expect(openingTiming(NaN, -1, 7)).toEqual({ delay: 0, duration: 2400 });
+  });
+});
+
+describe('blinkOpenness', () => {
+  it('is open at the ends and shut in the middle', () => {
+    expect(blinkOpenness(0)).toBe(1);
+    expect(blinkOpenness(1)).toBeCloseTo(0 + 1, 10);
+    expect(blinkOpenness(0.5)).toBeCloseTo(0, 12);
+    expect(blinkOpenness(0.25)).toBeCloseTo(1 - Math.SQRT1_2, 12);
   });
 });

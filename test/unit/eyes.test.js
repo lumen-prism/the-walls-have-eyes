@@ -214,3 +214,29 @@ describe('createEyeLayer', () => {
     expect(node.getAttribute('transform')).toBe('translate(5 6) scale(10)');
   });
 });
+
+describe('closing details', () => {
+  it('fades to half opacity with the fade value', () => {
+    const v = createEyeView(doc, eye(), place, 0);
+    expect(v.node.getAttribute('opacity')).toBe('1');
+    v.set({ fade: 0.5 });
+    v.flush();
+    expect(v.node.getAttribute('opacity')).toBe('0.75');
+    v.set({ fade: 1 });
+    v.flush();
+    expect(v.node.getAttribute('opacity')).toBe('0.5');
+  });
+
+  it('shows a wisp of dust only while the dust value is between 0 and 1', () => {
+    const v = createEyeView(doc, eye(), place, 0);
+    const dust = q(v.node, '.dust');
+    expect(dust.getAttribute('opacity')).toBe('0');
+    v.set({ dust: 0.5 });
+    v.flush();
+    expect(Number(dust.getAttribute('opacity'))).toBeGreaterThan(0);
+    expect(dust.getAttribute('transform')).toMatch(/^translate\(/);
+    v.set({ dust: 1 });
+    v.flush();
+    expect(dust.getAttribute('opacity')).toBe('0');
+  });
+});

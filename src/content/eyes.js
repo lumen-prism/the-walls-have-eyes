@@ -139,6 +139,8 @@ export function createEyeView(doc, eye, placement, index, options = {}) {
 
   const lids = svg(doc, 'path', { class: 'lids', fill: COLORS.void, 'fill-opacity': '0.92' });
   const lidHatch = svg(doc, 'path', { class: 'lid-hatch', fill: 'url(#hatch)' });
+  // A faint wisp that drifts off the seam when the eye closes. Hidden until `dust` is set to 0..1.
+  const dust = svg(doc, 'path', { class: 'dust', d: 'M-0.12 0C-0.02 -0.14 0.1 -0.1 0.18 -0.26', fill: 'none', stroke: COLORS.bone, 'stroke-width': '0.6', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke', opacity: '0' });
   const ring = svg(doc, 'ellipse', { class: 'ring', rx: '1.14', ry: '0.78', fill: 'none', stroke: COLORS.bone, 'stroke-width': '2', 'vector-effect': 'non-scaling-stroke' });
   const hit = svg(doc, 'circle', { class: 'hit', r: '1.1', fill: 'transparent' });
 
@@ -148,19 +150,19 @@ export function createEyeView(doc, eye, placement, index, options = {}) {
     extra = svg(doc, 'path', { class: 'extra-lid', fill: 'none', stroke: COLORS.bone, 'stroke-opacity': '0.25', 'stroke-width': '0.5', 'vector-effect': 'non-scaling-stroke' });
     root.append(extra);
   }
-  root.append(ring, hit);
+  root.append(dust, ring, hit);
 
   const view = {
     node: root,
     eye,
     // Current values. `set` changes them; `flush` writes what changed.
-    state: { cx: placement.cx, cy: placement.cy, r: placement.r, scale: 1, openness: 0, lookX: 0, lookY: 0, dilate: 1, dim: eye.closed },
+    state: { cx: placement.cx, cy: placement.cy, r: placement.r, scale: 1, openness: 0, lookX: 0, lookY: 0, dilate: 1, fade: eye.closed ? 1 : 0, dust: -1 },
     applied: {},
     dirty: true,
 
     /**
      * Changes some state values. Nothing is drawn until `flush`.
-     * @param {Partial<{scale: number, openness: number, lookX: number, lookY: number, dilate: number, dim: boolean}>} patch
+     * @param {Partial<{scale: number, openness: number, lookX: number, lookY: number, dilate: number, fade: number, dust: number}>} patch
      * @returns {boolean} Whether anything changed.
      */
     set(patch) {
@@ -210,7 +212,16 @@ export function createEyeView(doc, eye, placement, index, options = {}) {
       });
       write('look', `translate(${f(s.lookX)} ${f(s.lookY)})`, (v) => look.setAttribute('transform', v));
       write('dilate', f(s.dilate), (k) => pupil.setAttribute('transform', `scale(${k})`));
-      write('dim', s.dim, (dim) => root.setAttribute('opacity', dim ? '0.5' : '1'));
+      // A closed eye settles to a seam at 50% opacity.
+      write('fade', f(1 - 0.5 * s.fade), (v) => root.setAttribute('opacity', v));
+      write('dust', f(s.dust), (p) => {
+        if (p < 0 || p >= 1) {
+          dust.setAttribute('opacity', '0');
+        } else {
+          dust.setAttribute('opacity', f(0.45 * (1 - p)));
+          dust.setAttribute('transform', `translate(${f(0.25 * p)} ${f(-0.55 * p)})`);
+        }
+      });
       return true;
     }
   };

@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 import fc from 'fast-check';
-import { pupilOffset, nextBlinkDelay, easeOutCubic, lidGeometry } from '../../src/core/eye-math.js';
+import { pupilOffset, nextBlinkDelay, easeOutCubic, lidGeometry, driftOffset, openingTiming, blinkOpenness } from '../../src/core/eye-math.js';
 
 const RUNS = { numRuns: 500 };
 const coord = fc.oneof(fc.double({ min: -1e6, max: 1e6, noNaN: true }), fc.double({ noNaN: true }), fc.constantFrom(0, Infinity, -Infinity));
@@ -83,5 +83,40 @@ describe('lidGeometry properties', () => {
     const v1 = nums(lidGeometry(1).almond);
     if (v0[3] !== v0[9]) throw new Error('closed lids do not meet');
     if (!(v1[3] < v1[9])) throw new Error('open lids are not apart');
+  });
+});
+
+describe('motion helper properties', () => {
+  it('the idle drift always stays inside the pupil travel ellipse', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 1e7, noNaN: true }), fc.double({ min: -1000, max: 1000, noNaN: true }), (t, phase) => {
+        const d = driftOffset(t, phase);
+        return (d.x / 0.22) ** 2 + (d.y / 0.12) ** 2 <= 1 + 1e-9;
+      }),
+      RUNS
+    );
+  });
+
+  it('opening timing stays in range and later for bigger eyes', () => {
+    const u = fc.double({ min: 0, max: 1, noNaN: true, maxExcluded: true });
+    fc.assert(
+      fc.property(u, u, u, u, (r1, r2, a, b) => {
+        const [lo, hi] = r1 <= r2 ? [r1, r2] : [r2, r1];
+        const small = openingTiming(lo, a, b);
+        const big = openingTiming(hi, a, b);
+        return small.delay >= 0 && big.delay <= 2500 && small.duration >= 1200 && small.duration <= 2400 && big.delay >= small.delay;
+      }),
+      RUNS
+    );
+  });
+
+  it('blink openness stays in [0, 1]', () => {
+    fc.assert(
+      fc.property(fc.double({ min: -1, max: 2, noNaN: true }), (p) => {
+        const o = blinkOpenness(p);
+        return o >= 0 && o <= 1;
+      }),
+      RUNS
+    );
   });
 });
