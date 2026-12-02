@@ -39,6 +39,7 @@ describe('Close this eye', () => {
 
   it('sends one block message for the tracker, then animates the eye shut and updates the counter', async () => {
     click(eyes()[2]);
+    frames.advance(300); // the poke: the label opens after the flinch
     overlay.debug.shadow.querySelector('.close-eye').click();
     await flush();
     expect(blocks()).toEqual([{ type: 'block', domains: ['t2.example'] }]);
@@ -57,6 +58,7 @@ describe('Close this eye', () => {
 
   it('says "This eye is closed." in the label afterwards', async () => {
     click(eyes()[0]);
+    frames.advance(300); // the poke: the label opens after the flinch
     overlay.debug.shadow.querySelector('.close-eye').click();
     await flush();
     expect(overlay.debug.shadow.querySelector('.closed-note').textContent).toBe('This eye is closed.');
@@ -65,6 +67,7 @@ describe('Close this eye', () => {
 
   it('leaves the other eyes alone', async () => {
     click(eyes()[2]);
+    frames.advance(300); // the poke: the label opens after the flinch
     overlay.debug.shadow.querySelector('.close-eye').click();
     await flush();
     frames.advance(2000);
@@ -74,6 +77,7 @@ describe('Close this eye', () => {
   it('keeps the eye open and says so when the block is refused', async () => {
     blockReply = (m) => ({ results: Object.fromEntries(m.domains.map((d) => [d, false])) });
     click(eyes()[1]);
+    frames.advance(300); // the poke: the label opens after the flinch
     overlay.debug.shadow.querySelector('.close-eye').click();
     await flush();
     frames.advance(1500);
@@ -87,6 +91,7 @@ describe('Close this eye', () => {
   it('keeps the eye open when the message channel itself fails', async () => {
     blockReply = () => { throw new Error('worker gone'); };
     click(eyes()[1]);
+    frames.advance(300); // the poke: the label opens after the flinch
     overlay.debug.shadow.querySelector('.close-eye').click();
     await flush();
     frames.advance(1500);
@@ -97,6 +102,7 @@ describe('Close this eye', () => {
   it('keeps the eye open when the reply is not understood', async () => {
     blockReply = () => undefined;
     click(eyes()[1]);
+    frames.advance(300); // the poke: the label opens after the flinch
     overlay.debug.shadow.querySelector('.close-eye').click();
     await flush();
     expect(overlay.debug.shadow.querySelector('.bar .note').textContent).toBe('This eye could not be closed.');
@@ -105,6 +111,7 @@ describe('Close this eye', () => {
   it('can try again after a failure', async () => {
     blockReply = () => ({ results: { 't1.example': false } });
     click(eyes()[1]);
+    frames.advance(300); // the poke: the label opens after the flinch
     overlay.debug.shadow.querySelector('.close-eye').click();
     await flush();
     blockReply = (m) => ({ results: Object.fromEntries(m.domains.map((d) => [d, true])) });
@@ -126,16 +133,32 @@ describe('Close them all', () => {
     expect(blocks()[0].domains).toEqual(['t0.example', 't1.example', 't2.example', 't3.example', 't4.example', 't5.example']);
   });
 
-  it('shuts the eyes in turn, 120 ms apart', async () => {
+  it('shuts the eyes in a wave: nearer the bar first, each after a delay that grows with its distance', async () => {
     closeAll().click();
     await flush();
-    const starts = overlay.debug.motion.debug.anims.map((a) => a.closeStart);
-    for (let i = 1; i < starts.length; i += 1) expect(starts[i] - starts[i - 1]).toBeCloseTo(120, 5);
-    // After 130 ms the first eye is part way, the last has not started.
-    frames.advance(130);
-    const o = overlay.debug.views.map((v) => v.state.openness);
-    expect(o[0]).toBeLessThan(0.99);
-    expect(o[5]).toBeGreaterThan(0.99);
+    const views = overlay.debug.views;
+    const anims = overlay.debug.motion.debug.anims;
+    const now = overlay.debug.motion.debug.clock;
+    // The bar is bottom center; distance is measured from its middle.
+    const bar = overlay.debug.shadow.querySelector('.bar');
+    expect(bar).toBeTruthy();
+    const dist = views.map((v) => Math.hypot(v.state.cx - 720, v.state.cy - 880));
+    const delays = anims.map((a) => a.closeStart - now);
+    for (const d of delays) {
+      expect(d).toBeGreaterThanOrEqual(0);
+      expect(d).toBeLessThanOrEqual(3600 + 60);
+    }
+    const nearest = dist.indexOf(Math.min(...dist));
+    const farthest = dist.indexOf(Math.max(...dist));
+    expect(delays[nearest]).toBeLessThan(delays[farthest]);
+    // Not a fixed 120 ms step: the gaps follow the geometry.
+    const sorted = [...delays].sort((a, b) => a - b);
+    const gaps = sorted.slice(1).map((d, i) => d - sorted[i]);
+    expect(new Set(gaps.map((g) => Math.round(g))).size).toBeGreaterThan(2);
+    // Soon after the click the nearest eye has started closing and the farthest has not.
+    frames.advance(delays[nearest] + 120);
+    expect(views[nearest].state.openness).toBeLessThan(0.99);
+    expect(views[farthest].state.openness).toBeGreaterThan(0.99);
   });
 
   it('counts down as each eye closes, then reads "All 6 eyes are closed."', async () => {
@@ -153,9 +176,9 @@ describe('Close them all', () => {
     const root = overlay.debug.shadow.querySelector('.root');
     closeAll().click();
     await flush();
-    frames.advance(120 * 5 + 200);
+    frames.advance(150);
     expect(root.classList.contains('deeper')).toBe(false);
-    frames.advance(400);
+    frames.advance(3600 + 60 + 500);
     expect(root.classList.contains('deeper')).toBe(true);
   });
 
@@ -198,6 +221,7 @@ describe('Close them all', () => {
 
   it('skips eyes that are already closed', async () => {
     click(eyes()[0]);
+    frames.advance(300); // the poke: the label opens after the flinch
     overlay.debug.shadow.querySelector('.close-eye').click();
     await flush();
     frames.advance(1000);
@@ -222,6 +246,7 @@ describe('the others eye', () => {
     await setup(makeTabData(70));
     const others = eyes().find((g) => g.getAttribute('data-id') === 'others');
     click(others);
+    frames.advance(300); // the poke: the label opens after the flinch
     overlay.debug.shadow.querySelector('.close-eye').click();
     await flush();
     const sent = blocks()[0].domains;
@@ -237,7 +262,7 @@ describe('the others eye', () => {
     overlay.debug.shadow.querySelector('.close-all').click();
     await flush();
     expect(blocks()[0].domains).toHaveLength(65);
-    frames.advance(120 * 61 + 1500);
+    frames.advance(3600 + 60 + 1500);
     expect(counter()).toBe('All 65 eyes are closed.');
   });
 });
@@ -249,6 +274,7 @@ describe('already closed eyes', () => {
     expect(counter()).toBe('All 3 eyes are closed.');
     expect(overlay.debug.shadow.querySelector('.close-all').disabled).toBe(true);
     click(eyes()[0]);
+    frames.advance(300); // the poke: the label opens after the flinch
     expect(overlay.debug.shadow.querySelector('.closed-note').textContent).toBe('This eye is closed.');
   });
 });

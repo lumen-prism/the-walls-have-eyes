@@ -303,6 +303,7 @@ describe('in the overlay', () => {
   it('opens on click and shows the company, the history and the request count', async () => {
     await setup(makeTabData(5, { alsoSeen: { 'Owner 0 Inc.': ['a.com', 'b.com'] } }));
     eyes()[0].dispatchEvent(new page.window.Event('click'));
+    frames.advance(300); // the poke: the label opens after the flinch
     expect(labelNode()).toBeTruthy();
     expect(labelNode().querySelector('.title').textContent).toBe('Owner 0');
     expect(labelNode().querySelector('.seen').textContent).toBe('Also watching you at: a.com, b.com');
@@ -312,19 +313,37 @@ describe('in the overlay', () => {
   it('opens on Enter and on Space, and prevents the page from scrolling on Space', async () => {
     await setup(makeTabData(3));
     key(eyes()[1], 'Enter');
+    frames.advance(300);
     expect(labelNode().querySelector('.title').textContent).toBe('Owner 1');
     key(eyes()[1], 'Enter');
     expect(labelNode()).toBeNull();
     const space = new page.window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
     eyes()[2].dispatchEvent(space);
     expect(space.defaultPrevented).toBe(true);
+    frames.advance(300);
     expect(labelNode().querySelector('.title').textContent).toBe('Owner 2');
+  });
+
+  it('flinches first and shows the label only when the flinch is over', async () => {
+    await setup(makeTabData(3));
+    const view = overlay.debug.views[0];
+    eyes()[0].dispatchEvent(new page.window.Event('click'));
+    expect(labelNode()).toBeNull();
+    let minOpen = 1;
+    frames.advance(200, () => { minOpen = Math.min(minOpen, view.state.openness); });
+    expect(minOpen).toBeLessThan(0.5);
+    expect(labelNode()).toBeNull();
+    frames.advance(100);
+    expect(labelNode()).toBeTruthy();
+    expect(view.state.openness).toBe(1);
   });
 
   it('closes on a second click on the same eye and returns focus to the eye', async () => {
     await setup(makeTabData(3));
     eyes()[0].dispatchEvent(new page.window.Event('click'));
+    frames.advance(300); // the poke: the label opens after the flinch
     eyes()[0].dispatchEvent(new page.window.Event('click'));
+    frames.advance(300); // the poke: the label opens after the flinch
     expect(labelNode()).toBeNull();
     expect(overlay.isOpen()).toBe(true);
   });
@@ -332,7 +351,9 @@ describe('in the overlay', () => {
   it('switches to another eye on its click', async () => {
     await setup(makeTabData(3));
     eyes()[0].dispatchEvent(new page.window.Event('click'));
+    frames.advance(300); // the poke: the label opens after the flinch
     eyes()[1].dispatchEvent(new page.window.Event('click'));
+    frames.advance(300); // the poke: the label opens after the flinch
     expect(overlay.debug.shadow.querySelectorAll('.label')).toHaveLength(1);
     expect(labelNode().querySelector('.title').textContent).toBe('Owner 1');
   });
@@ -340,6 +361,7 @@ describe('in the overlay', () => {
   it('closes the label on the first Escape and the overlay on the second', async () => {
     await setup(makeTabData(3));
     eyes()[0].dispatchEvent(new page.window.Event('click'));
+    frames.advance(300); // the poke: the label opens after the flinch
     esc();
     expect(labelNode()).toBeNull();
     expect(overlay.isOpen()).toBe(true);
@@ -351,6 +373,7 @@ describe('in the overlay', () => {
     await setup(makeTabData(70));
     const others = eyes().find((g) => g.getAttribute('data-id') === 'others');
     others.dispatchEvent(new page.window.Event('click'));
+    frames.advance(300); // the poke: the label opens after the flinch
     expect(labelNode().querySelector('.title').textContent).toBe('Other trackers');
     expect(labelNode().querySelectorAll('.company').length).toBeGreaterThan(0);
   });
@@ -358,6 +381,7 @@ describe('in the overlay', () => {
   it('removes the label when the overlay closes', async () => {
     await setup(makeTabData(3));
     eyes()[0].dispatchEvent(new page.window.Event('click'));
+    frames.advance(300); // the poke: the label opens after the flinch
     overlay.close();
     expect(page.document.querySelector('whe-overlay')).toBeNull();
   });

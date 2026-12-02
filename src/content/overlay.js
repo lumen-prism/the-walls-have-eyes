@@ -10,7 +10,8 @@ import { createBar } from './bar.js';
 import { createEyeLayer } from './eyes.js';
 import { buildScene } from '../core/scene.js';
 import { layoutEyes } from '../core/layout.js';
-import { createMotion, TIMING } from './motion.js';
+import { waveDelays } from '../core/eye-math.js';
+import { createMotion } from './motion.js';
 import { createLabel } from './label.js';
 import { createAmbience } from './audio.js';
 import { hashString, mulberry32 } from '../core/prng.js';
@@ -227,10 +228,16 @@ export function createOverlay({ document, window, chrome, random = Math.random, 
     current.label.reposition();
   }
 
-  // A second click on the same eye closes its label; a click on another eye opens that one instead.
+  // A second click on the same eye closes its label. A click on an eye pokes it: it flinches first
+  // (about 250 ms), then its label opens, replacing any other label.
   function toggleLabel(current, view) {
-    if (current.label.current() === view) closeLabel(current);
-    else current.label.open(view, current.data);
+    if (current.label.current() === view) {
+      closeLabel(current);
+      return;
+    }
+    current.motion.poke(view, () => {
+      if (!current.closed) current.label.open(view, current.data);
+    });
   }
 
   function closeLabel(current) {
@@ -325,7 +332,8 @@ export function createOverlay({ document, window, chrome, random = Math.random, 
     return true;
   }
 
-  // "Close them all": block everything at once, then shut the eyes in turn, 120 ms apart.
+  // "Close them all": block everything at once, then shut the eyes in a wave that ripples
+  // outward from the counter bar, each eye after a delay that grows with its distance.
   async function closeAll(current) {
     if (current.closingAll) return;
     const open = current.views.filter((v) => !v.eye.closed);
@@ -345,9 +353,13 @@ export function createOverlay({ document, window, chrome, random = Math.random, 
     if (ok.size < domains.length) current.bar.setNote('Some eyes could not be closed.');
     const closing = open.filter((v) => v.eye.domains.every((d) => ok.has(d)));
     let remaining = closing.length;
+    const viewport = viewportSize();
+    const bar = current.bar.rect(viewport);
+    const origin = bar ? { x: bar.x + bar.width / 2, y: bar.y + bar.height / 2 } : { x: viewport.width / 2, y: viewport.height };
+    const delays = waveDelays(closing.map((v) => ({ cx: v.state.cx, cy: v.state.cy })), origin, mulberry32(hashString(current.scene.site || '') ^ closing.length));
     closing.forEach((view, i) => {
       current.motion.closeEye(view, {
-        delay: i * TIMING.closeStaggerMs,
+        delay: delays[i],
         onDone: () => {
           markDomainsClosed(current, view.eye.domains);
           current.label.markClosed(view.eye);

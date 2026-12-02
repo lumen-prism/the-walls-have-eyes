@@ -32,7 +32,6 @@ export const TIMING = Object.freeze({
   doubleBlinkMs: 220,
   doubleBlinkGapMs: 90,
   closeMs: 400,
-  closeStaggerMs: 120,
   settleMs: 300,
   dustDelayMs: 250,
   dustMs: 1400,
