@@ -48,8 +48,8 @@ Rules for the builder:
   - [x] 7.3 `recordVisit`, `alsoSeenAt`. Unit tests: newest first, caps, current site excluded, no duplicates. Property test P9.
   - _Requirements: R1.8, R2.1 to R2.4, R5.2, R9.2_ _Properties: P7, P8, P9_
 
-- [ ] 8. `core/describe.js`
-  - [ ] 8.1 `CATEGORIES` (label, plain-words sentence, iris color, pupil shape, striation), `formatCounter`. Unit tests: every category has all fields and the sentences from R2.5; counter strings for 0, 1, many, some closed, all closed. Property P18.
+- [x] 8. `core/describe.js`
+  - [x] 8.1 `CATEGORIES` (label, plain-words sentence, iris color, pupil shape, striation), `formatCounter`. Unit tests: every category has all fields and the sentences from R2.5; counter strings for 0, 1, many, some closed, all closed. Property P18.
   - _Requirements: R2.5, R2.6_ _Properties: P18_
 
 - [ ] 9. `core/layout.js`
