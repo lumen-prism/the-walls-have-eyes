@@ -183,3 +183,35 @@ export function layoutEyes(items, viewport, reserved, seed) {
     .filter(Boolean);
   return { eyes, scale, dropped: items.length - eyes.length };
 }
+
+/**
+ * Places a card next to an eye so it never leaves the viewport. It tries the right of
+ * the eye, then the left, then below, then above. When none of those fit without
+ * leaving the screen, it is pushed back inside. A card taller than the viewport sits
+ * at the top margin.
+ * @param {{cx: number, cy: number, r: number}} eye Eye center and radius.
+ * @param {{width: number, height: number}} size Measured size of the card.
+ * @param {{width: number, height: number}} viewport Viewport size.
+ * @param {{margin?: number, gap?: number}} [options] Distance to the viewport edge and to the eye.
+ * @returns {{x: number, y: number, side: 'right'|'left'|'below'|'above'|'inside'}} Top-left corner of the card.
+ *   `inside` is the last resort for a card that fits nowhere beside the eye: it covers the eye.
+ */
+export function placeLabel(eye, size, viewport, options = {}) {
+  const margin = options.margin ?? EDGE_INSET;
+  const gap = options.gap ?? 10;
+  const e = footprint(eye.r);
+  const maxX = Math.max(margin, viewport.width - margin - size.width);
+  const maxY = Math.max(margin, viewport.height - margin - size.height);
+  const clampX = (x) => Math.min(Math.max(x, margin), maxX);
+  const clampY = (y) => Math.min(Math.max(y, margin), maxY);
+
+  const right = eye.cx + e + gap;
+  if (right + size.width <= viewport.width - margin) return { x: right, y: clampY(eye.cy - size.height / 2), side: 'right' };
+  const left = eye.cx - e - gap - size.width;
+  if (left >= margin) return { x: left, y: clampY(eye.cy - size.height / 2), side: 'left' };
+  const below = eye.cy + e + gap;
+  if (below + size.height <= viewport.height - margin) return { x: clampX(eye.cx - size.width / 2), y: below, side: 'below' };
+  const above = eye.cy - e - gap - size.height;
+  if (above >= margin) return { x: clampX(eye.cx - size.width / 2), y: above, side: 'above' };
+  return { x: clampX(eye.cx - size.width / 2), y: clampY(eye.cy - size.height / 2), side: 'inside' };
+}

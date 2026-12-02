@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { radiusFor, layoutEyes, footprint, RMIN, RMAX, NCAP } from '../../src/core/layout.js';
+import { radiusFor, layoutEyes, footprint, placeLabel, RMIN, RMAX, NCAP } from '../../src/core/layout.js';
 import { layoutProblems, barRect } from '../fixtures/layout-check.js';
 
 const items = (counts) => counts.map((count, i) => ({ id: `e${i}`, count }));
@@ -121,5 +121,52 @@ describe('layoutEyes', () => {
     expect(r.dropped).toBeGreaterThan(0);
     expect(r.eyes.length + r.dropped).toBe(30);
     expect(layoutProblems(r, tiny, null)).toEqual([]);
+  });
+});
+
+describe('placeLabel', () => {
+  const vp = { width: 1440, height: 900 };
+  const size = { width: 320, height: 260 };
+
+  it('puts the card to the right of the eye when there is room, centered vertically', () => {
+    const p = placeLabel({ cx: 400, cy: 450, r: 40 }, size, vp);
+    expect(p.side).toBe('right');
+    expect(p.x).toBeCloseTo(400 + footprint(40) + 10, 10);
+    expect(p.y).toBeCloseTo(450 - 130, 10);
+  });
+
+  it('moves to the left of an eye near the right edge', () => {
+    const p = placeLabel({ cx: 1400, cy: 450, r: 40 }, size, vp);
+    expect(p.side).toBe('left');
+    expect(p.x + size.width).toBeLessThanOrEqual(1400 - footprint(40));
+  });
+
+  it('keeps the card inside at all four corners', () => {
+    for (const [cx, cy] of [[30, 30], [1410, 30], [30, 870], [1410, 870]]) {
+      const p = placeLabel({ cx, cy, r: 20 }, size, vp);
+      expect(p.x).toBeGreaterThanOrEqual(8);
+      expect(p.y).toBeGreaterThanOrEqual(8);
+      expect(p.x + size.width).toBeLessThanOrEqual(1440 - 8);
+      expect(p.y + size.height).toBeLessThanOrEqual(900 - 8);
+    }
+  });
+
+  it('goes below or above in a narrow viewport where neither side fits', () => {
+    const narrow = { width: 360, height: 700 };
+    const top = placeLabel({ cx: 180, cy: 60, r: 20 }, size, narrow);
+    expect(top.side).toBe('below');
+    expect(top.y).toBeGreaterThan(60);
+    const bottom = placeLabel({ cx: 180, cy: 640, r: 20 }, size, narrow);
+    expect(bottom.side).toBe('above');
+    expect(bottom.y + size.height).toBeLessThan(640);
+    for (const p of [top, bottom]) {
+      expect(p.x).toBeGreaterThanOrEqual(8);
+      expect(p.x + size.width).toBeLessThanOrEqual(352);
+    }
+  });
+
+  it('pins a card taller than the viewport to the top margin', () => {
+    const p = placeLabel({ cx: 100, cy: 100, r: 20 }, { width: 300, height: 2000 }, { width: 800, height: 600 });
+    expect(p.y).toBe(8);
   });
 });

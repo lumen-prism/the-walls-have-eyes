@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 import fc from 'fast-check';
-import { radiusFor, layoutEyes } from '../../src/core/layout.js';
+import { radiusFor, layoutEyes, placeLabel } from '../../src/core/layout.js';
 import { layoutProblems } from '../fixtures/layout-check.js';
 
 const RUNS = { numRuns: 200 };
@@ -92,5 +92,43 @@ describe('layout properties', () => {
       }),
       RUNS
     );
+  });
+});
+
+describe('label placement properties', () => {
+  const placement = viewport.chain((vp) =>
+    fc.record({
+      vp: fc.constant(vp),
+      eye: fc.record({ cx: fc.integer({ min: 20, max: vp.width - 20 }), cy: fc.integer({ min: 20, max: vp.height - 20 }), r: fc.integer({ min: 4, max: 90 }) }),
+      size: fc.record({ width: fc.integer({ min: 100, max: Math.min(320, vp.width - 16) }), height: fc.integer({ min: 60, max: vp.height - 16 }) })
+    })
+  );
+
+  it('the label always stays inside the viewport, wherever the eye is', () => {
+    fc.assert(
+      fc.property(placement, ({ vp, eye, size }) => {
+        const p = placeLabel(eye, size, vp);
+        return p.x >= 8 && p.y >= 8 && p.x + size.width <= vp.width - 8 && p.y + size.height <= vp.height - 8;
+      }),
+      { numRuns: 500 }
+    );
+  });
+
+  it('the label does not cover the eye unless it fits nowhere beside it', () => {
+    fc.assert(
+      fc.property(placement, ({ vp, eye, size }) => {
+        const p = placeLabel(eye, size, vp);
+        if (p.side === 'inside') return true;
+        const e = 1.12 * eye.r + 6;
+        const overlapsX = p.x < eye.cx + e && p.x + size.width > eye.cx - e;
+        const overlapsY = p.y < eye.cy + e && p.y + size.height > eye.cy - e;
+        return !(overlapsX && overlapsY);
+      }),
+      { numRuns: 500 }
+    );
+  });
+
+  it('is deterministic', () => {
+    fc.assert(fc.property(placement, ({ vp, eye, size }) => JSON.stringify(placeLabel(eye, size, vp)) === JSON.stringify(placeLabel(eye, size, vp))), { numRuns: 100 });
   });
 });
