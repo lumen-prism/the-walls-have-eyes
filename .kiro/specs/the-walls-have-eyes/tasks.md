@@ -177,9 +177,9 @@ Rules for the builder:
 - [ ] 32. Polish pass
   - [x] 32.1 Steering updated first (`.kiro/steering/design.md`).
   - [x] 32.2 A dark room: backdrop dim at brightness 0.22 and saturation 0.4, heavy vignette, full viewport.
-  - [ ] 32.3 `core/traits.js` with property tests: tilt in [-12, 12], seeded and deterministic, shapes differ between ids.
-  - [ ] 32.4 Eye rendering: no outline, gradients, veins, fibres, lashes, soft lids, bloom, tilt, per-eye shape.
-  - [ ] 32.5 Pupils: iris and pupil travel 0.32r by 0.18r in the tilted frame, per-eye lag, nearness within 2r. Tests for the bounds.
+  - [x] 32.3 `core/traits.js` with property tests: tilt in [-12, 12], seeded and deterministic, shapes differ between ids.
+  - [x] 32.4 Eye rendering: no outline, gradients, veins, fibres, lashes, soft lids, bloom, tilt, per-eye shape.
+  - [x] 32.5 Pupils: iris and pupil travel 0.32r by 0.18r in the tilted frame, per-eye lag, nearness within 2r. Tests for the bounds.
   - [ ] 32.6 Poke flinch before the label, squeeze on close, close-all wave (`waveDelays` with tests).
   - [ ] 32.7 Clustered layout with a calm middle. Property tests keep P10 and P11 and add the calm-middle property.
   - [ ] 32.8 Before and after screenshots in `docs/screenshots/`.

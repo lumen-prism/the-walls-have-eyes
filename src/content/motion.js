@@ -15,6 +15,12 @@ import {
   driftOffset,
   openingTiming,
   blinkOpenness,
+  easeInOutCubic,
+  nearness,
+  flinchDepth,
+  shudder,
+  FLINCH_MS,
+  FLINCH_OPENNESS,
   PUPIL_MAX_X,
   PUPIL_MAX_Y
 } from '../core/eye-math.js';
@@ -34,6 +40,9 @@ export const TIMING = Object.freeze({
   pupilLerp: 0.12,
   hoverScale: 0.12,
   hoverDilate: 0.15,
+  nearScale: 0.06,
+  nearConstrict: 0.28,
+  squeeze: 0.06,
   maxStepMs: 100
 });
 
@@ -49,7 +58,7 @@ const quantize = (v) => Math.trunc(v * 2000) / 2000 + 0;
  * @param {() => number} options.rand A [0, 1) generator, for opening and blink timing.
  * @param {boolean} options.reducedMotion Whether the user prefers reduced motion.
  * @param {(view: object) => void} [options.onOpenStart] Called when an eye's lids start to part (used for the breath sound).
- * @returns {object} start, stop, pause, resume, setPointer, setHover, setFocus, closeEye, isRunning, debug.
+ * @returns {object} start, stop, pause, resume, setPointer, setHover, setFocus, poke, closeEye, isRunning, debug.
  */
 export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMotion, onOpenStart }) {
   let anims = [];
@@ -86,6 +95,12 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
       hover: 0,
       pointerOver: false,
       focused: false,
+      focus: 0,
+      near: 0,
+      flinch: null,
+      shx: 0,
+      shy: 0,
+      squeeze: 1,
       lookX: 0,
       lookY: 0,
       phase: rand() * Math.PI * 2
@@ -157,6 +172,21 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
         } else {
           a.o = 1;
         }
+        if (a.flinch) {
+          const p = (clock - a.flinch.start) / FLINCH_MS;
+          if (p >= 1) {
+            const done = a.flinch.onDone;
+            a.flinch = null;
+            a.shx = 0;
+            a.shy = 0;
+            if (done) done();
+          } else {
+            a.o = Math.min(a.o, 1 - (1 - FLINCH_OPENNESS) * flinchDepth(p));
+            const sh = shudder(p);
+            a.shx = sh.x;
+            a.shy = sh.y;
+          }
+        }
         break;
       }
       case 'closing': {
@@ -164,6 +194,9 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
         if (p < 0) break;
         if (p >= 1) {
           a.o = 0;
+          a.squeeze = 1;
+          a.shx = 0;
+          a.shy = 0;
           a.mode = 'closed';
           a.settleStart = clock;
           if (!reducedMotion) a.dustStart = a.closeStart + TIMING.dustDelayMs;
@@ -171,7 +204,14 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
           a.onDone = null;
           if (done) done();
         } else {
-          a.o = a.closeFrom * (1 - easeOutCubic(p));
+          a.o = a.closeFrom * (1 - easeInOutCubic(p));
+          if (!reducedMotion) {
+            // The whole eye presses in as the lids meet, then shudders once, very slightly.
+            a.squeeze = 1 - TIMING.squeeze * Math.sin(Math.PI * p);
+            const sh = p > 0.75 ? shudder((p - 0.75) / 0.25) : { x: 0, y: 0 };
+            a.shx = sh.x;
+            a.shy = sh.y;
+          }
         }
         break;
       }
@@ -202,10 +242,27 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
     const ms = reducedMotion ? TIMING.reducedFadeMs : TIMING.hoverMs;
     const delta = dt / ms;
     a.hover = target > a.hover ? Math.min(target, a.hover + delta) : Math.max(target, a.hover - delta);
+    // Keyboard focus dilates the pupil; the pointer's nearness constricts it instead (see stepNear).
+    const focusTarget = a.focused && target === 1 ? 1 : 0;
+    a.focus = focusTarget > a.focus ? Math.min(focusTarget, a.focus + delta) : Math.max(focusTarget, a.focus - delta);
+  }
+
+  // How near the cursor is, eased so a jump of the cursor does not pop.
+  function stepNear(a, dt) {
+    const dormant = a.mode === 'closed' || a.mode === 'closing';
+    let target = 0;
+    if (pointer && !dormant) {
+      const v = a.view.state;
+      target = nearness(Math.hypot(pointer.x - v.cx, pointer.y - v.cy), v.r);
+    }
+    const delta = dt / (reducedMotion ? TIMING.reducedFadeMs : TIMING.hoverMs);
+    a.near = target > a.near ? Math.min(target, a.near + delta) : Math.max(target, a.near - delta);
   }
 
   function stepLook(a, dt) {
     const r = a.view.state.r;
+    const tilt = a.view.traits ? a.view.traits.tilt : 0;
+    const lerpK = a.view.traits ? a.view.traits.followLerp : TIMING.pupilLerp;
     let tx = 0;
     let ty = 0;
     const dormant = a.mode === 'closed' || a.mode === 'closing';
@@ -216,7 +273,7 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
         tx = d.x;
         ty = d.y;
       } else if (pointer) {
-        const o = pupilOffset(pointer, { x: a.view.state.cx, y: a.view.state.cy }, r);
+        const o = pupilOffset(pointer, { x: a.view.state.cx, y: a.view.state.cy }, r, tilt);
         tx = o.x / r;
         ty = o.y / r;
       }
@@ -225,8 +282,9 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
       a.lookX = tx;
       a.lookY = ty;
     } else {
-      // A per-frame lerp of 0.12 at 60 fps, kept the same at other frame rates.
-      const k = 1 - Math.pow(1 - TIMING.pupilLerp, dt / (1000 / 60));
+      // A per-frame lerp at 60 fps (each eye has its own, so the crowd turns a beat apart),
+      // kept the same at other frame rates.
+      const k = 1 - Math.pow(1 - lerpK, dt / (1000 / 60));
       a.lookX += (tx - a.lookX) * k;
       a.lookY += (ty - a.lookY) * k;
     }
@@ -237,13 +295,16 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
       stepOpenness(a);
       stepFade(a);
       stepHover(a, dt);
+      stepNear(a, dt);
       stepLook(a, dt);
       const dust = stepDust(a);
-      const h = a.hover;
+      const widen = Math.max(TIMING.hoverScale * easeOutCubic(a.hover), TIMING.nearScale * a.near);
       a.view.set({
         openness: a.o,
-        scale: 1 + TIMING.hoverScale * easeOutCubic(h),
-        dilate: 1 + TIMING.hoverDilate * h,
+        scale: (1 + widen) * a.squeeze,
+        dilate: 1 + TIMING.hoverDilate * a.focus - TIMING.nearConstrict * a.near,
+        shx: quantize(a.shx),
+        shy: quantize(a.shy),
         lookX: quantize(a.lookX),
         lookY: quantize(a.lookY),
         fade: a.fade,
@@ -340,6 +401,27 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
     },
 
     /**
+     * Pokes an eye: it flinches (a fast squint and a tiny shudder, about 250 ms) and then `onDone` runs.
+     * An eye that is not fully open, or reduced motion, calls `onDone` at once.
+     * @param {object} view The eye view.
+     * @param {() => void} onDone Runs when the flinch ends.
+     */
+    poke(view, onDone) {
+      const a = byView.get(view);
+      if (!a || reducedMotion || a.mode !== 'open') {
+        if (onDone) onDone();
+        return;
+      }
+      if (a.flinch) {
+        // A second poke during a flinch only replaces what happens afterwards.
+        a.flinch.onDone = onDone;
+        return;
+      }
+      a.flinch = { start: clock, onDone };
+      request();
+    },
+
+    /**
      * Closes an eye: the lids squeeze shut in 400 ms, a wisp of dust drifts off the seam,
      * and the eye settles to a seam at half opacity.
      * @param {object} view The eye view.
@@ -354,6 +436,7 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
       }
       a.mode = 'closing';
       a.blink = null;
+      a.flinch = null;
       a.closeStart = clock + (options.delay || 0);
       a.closeFrom = a.o;
       a.onDone = options.onDone || null;

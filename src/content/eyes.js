@@ -1,26 +1,20 @@
 // SVG eyes. Each eye is drawn once in a local coordinate system where the eye is 2 units wide
-// and centered at the origin; a single transform places and scales it. Animation changes only
+// and centered at the origin; a single transform places, tilts and scales it. Animation changes only
 // that transform, a few opacity values and the lid paths (see the motion rules).
+//
+// Every eye is an individual: tilt, almond shape, veins, iris fibres and lashes come from the
+// tracker id (core/traits.js), so the same site always draws the same eyes.
 
 import { svg } from './dom.js';
 import { categoryInfo, eyeAriaLabel } from '../core/describe.js';
-import { lidGeometry } from '../core/eye-math.js';
+import { lidGeometry, DEFAULT_SHAPE } from '../core/eye-math.js';
+import { eyeTraits, DETAIL_MIN_R } from '../core/traits.js';
 
 const IRIS_R = 0.4;
 const PUPIL_R = IRIS_R * 0.42;
-const COLORS = { void: '#07060a', bone: '#d9d2c3', sclera: '#e8e2d4', pupil: '#050406' };
+const COLORS = { void: '#07060a', bone: '#d9d2c3', warm: '#f0e4c6', pupil: '#050406', vein: '#9b3a30' };
 
 const f = (v) => String(Math.round(v * 1000) / 1000 + 0);
-
-/** Radial spokes between the pupil and the limbal ring. */
-export function spokesPath(count) {
-  let d = '';
-  for (let i = 0; i < count; i += 1) {
-    const a = (i / count) * Math.PI * 2;
-    d += `M${f(Math.cos(a) * 0.19)} ${f(Math.sin(a) * 0.19)}L${f(Math.cos(a) * 0.38)} ${f(Math.sin(a) * 0.38)}`;
-  }
-  return d;
-}
 
 /** Concentric rings inside the iris. */
 export function ringsPath() {
@@ -45,12 +39,13 @@ export function hatchPath() {
   return d;
 }
 
+// The category striation drawn over the fibres, and how strong the fibres themselves are.
 const STRIATION = {
-  spokes: () => spokesPath(16),
-  'spokes-sparse': () => spokesPath(8),
-  rings: ringsPath,
-  hatch: hatchPath,
-  none: () => ''
+  spokes: { path: () => '', dark: 0.55, light: 0.3 },
+  'spokes-sparse': { path: () => '', dark: 0.45, light: 0.1 },
+  rings: { path: ringsPath, dark: 0.16, light: 0.16 },
+  hatch: { path: hatchPath, dark: 0.14, light: 0.14 },
+  none: { path: () => '', dark: 0.14, light: 0.2 }
 };
 
 /** Pupil size by shape, as [rx, ry] in eye radii (base size is 42% of the iris radius). */
@@ -61,21 +56,44 @@ export const PUPIL_SHAPES = {
   small: [PUPIL_R * 0.65, PUPIL_R * 0.65]
 };
 
+function stops(doc, gradient, list) {
+  for (const [offset, color, opacity] of list) {
+    gradient.append(svg(doc, 'stop', { offset: String(offset), 'stop-color': color, 'stop-opacity': String(opacity) }));
+  }
+  return gradient;
+}
+
 /**
- * The shared definitions: the halo gradient and the lid hatching.
+ * The shared definitions: bloom, sclera and iris shading, soft lids and the lid hatching.
+ * Gradients only, no blur filters, so a still eye costs nothing per frame.
  * @param {Document} doc
  * @returns {SVGDefsElement}
  */
 export function buildDefs(doc) {
   const defs = svg(doc, 'defs');
-  const halo = svg(doc, 'radialGradient', { id: 'halo' });
-  halo.append(
-    svg(doc, 'stop', { offset: '0.45', 'stop-color': COLORS.void, 'stop-opacity': '0.6' }),
-    svg(doc, 'stop', { offset: '1', 'stop-color': COLORS.void, 'stop-opacity': '0' })
-  );
+  // A faint warm light in the middle, falling into a void shadow at the rim.
+  const bloom = stops(doc, svg(doc, 'radialGradient', { id: 'halo' }), [
+    [0, COLORS.warm, 0.14], [0.3, COLORS.warm, 0.07], [0.62, COLORS.void, 0.14], [1, COLORS.void, 0]
+  ]);
+  // Warm ivory in the middle, falling into shadow at the corners (userSpaceOnUse: the eye's own units).
+  const sclera = stops(doc, svg(doc, 'radialGradient', { id: 'sclera-fill', gradientUnits: 'userSpaceOnUse', cx: '0', cy: '0', r: '1.05' }), [
+    [0, '#f4eddb', 1], [0.45, '#e8dfc7', 1], [0.78, '#b9ab90', 1], [1, '#4d423f', 1]
+  ]);
+  // A lighter iris near the pupil, a darker rim: shading over the flat category color.
+  const iris = stops(doc, svg(doc, 'radialGradient', { id: 'iris-shade' }), [
+    [0.3, '#ffffff', 0.3], [0.62, '#000000', 0], [0.9, COLORS.void, 0.5], [1, COLORS.void, 0.85]
+  ]);
+  // Soft lid rims: darkest at the lash line, fading outward.
+  const upper = stops(doc, svg(doc, 'linearGradient', { id: 'lid-upper', x1: '0', y1: '1', x2: '0', y2: '0' }), [
+    [0, COLORS.void, 0.95], [0.35, COLORS.void, 0.85], [0.7, COLORS.void, 0.35], [1, COLORS.void, 0]
+  ]);
+  const lower = stops(doc, svg(doc, 'linearGradient', { id: 'lid-lower', x1: '0', y1: '0', x2: '0', y2: '1' }), [
+    [0, COLORS.void, 0.95], [0.4, COLORS.void, 0.7], [1, COLORS.void, 0]
+  ]);
+  const gloss = stops(doc, svg(doc, 'radialGradient', { id: 'gloss' }), [[0, COLORS.bone, 0.55], [1, COLORS.bone, 0]]);
   const hatch = svg(doc, 'pattern', { id: 'hatch', width: '0.05', height: '0.05', patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(40)' });
   hatch.append(svg(doc, 'path', { d: 'M0 0V0.05', stroke: COLORS.bone, 'stroke-opacity': '0.5', 'stroke-width': '0.008' }));
-  defs.append(halo, hatch);
+  defs.append(bloom, sclera, iris, upper, lower, gloss, hatch);
   return defs;
 }
 
@@ -89,11 +107,15 @@ export function buildDefs(doc) {
  * @param {{cx: number, cy: number, r: number}} placement Center and radius in viewport pixels.
  * @param {number} index Position in the scene, used to make element ids unique.
  * @param {{openness?: number}} [options] Starting lid openness. Defaults to open, or closed for a closed eye.
- * @returns {{node: SVGGElement, eye: object, state: object, set: Function, flush: Function, place: Function}}
+ * @returns {{node: SVGGElement, eye: object, traits: object, shape: object, state: object, set: Function, flush: Function, place: Function}}
  */
 export function createEyeView(doc, eye, placement, index, options = {}) {
   const cat = categoryInfo(eye.category);
+  const traits = eyeTraits(eye.id);
+  const detail = placement.r >= DETAIL_MIN_R;
+  const shape = { upper: traits.upper, lower: traits.lower, skew: traits.skew, lashes: detail ? traits.lashes : DEFAULT_SHAPE.lashes };
   const clipId = `clip-${index}`;
+  const striation = STRIATION[cat.striation] || STRIATION.none;
 
   const root = svg(doc, 'g', {
     class: 'eye',
@@ -107,14 +129,15 @@ export function createEyeView(doc, eye, placement, index, options = {}) {
     'data-closed': eye.closed ? 'true' : 'false'
   });
 
-  const halo = svg(doc, 'circle', { class: 'halo', r: '1.25', fill: 'url(#halo)' });
+  const halo = svg(doc, 'circle', { class: 'halo', r: '1.6', fill: 'url(#halo)' });
+  // No outline: only a hairline, so the eye is lit from within and not stamped on the page.
   const sclera = svg(doc, 'path', {
     class: 'sclera',
-    fill: COLORS.sclera,
-    'fill-opacity': '0.85',
+    fill: 'url(#sclera-fill)',
+    'fill-opacity': '0.9',
     stroke: COLORS.bone,
-    'stroke-opacity': '0.5',
-    'stroke-width': '0.8',
+    'stroke-opacity': '0.3',
+    'stroke-width': '0.5',
     'vector-effect': 'non-scaling-stroke',
     'stroke-linejoin': 'round'
   });
@@ -124,27 +147,52 @@ export function createEyeView(doc, eye, placement, index, options = {}) {
 
   const inside = svg(doc, 'g', { class: 'inside', 'clip-path': `url(#${clipId})` });
   const hair = svg(doc, 'path', { class: 'hair', fill: 'none', stroke: COLORS.bone, 'stroke-opacity': '0.25', 'stroke-width': '0.5', 'vector-effect': 'non-scaling-stroke' });
+  inside.append(hair);
+  if (detail) {
+    inside.append(svg(doc, 'path', { class: 'veins', d: traits.veins, fill: 'none', stroke: COLORS.vein, 'stroke-opacity': '0.35', 'stroke-width': '0.4', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }));
+  }
+  // The soft shadow the lids cast on the sclera: the clipped inner half of a wide stroke on the opening.
+  const rim = svg(doc, 'path', { class: 'rim', fill: 'none', stroke: COLORS.void, 'stroke-opacity': '0.4', 'stroke-width': '0.2' });
+
   const look = svg(doc, 'g', { class: 'look' });
-  const iris = svg(doc, 'circle', { class: 'iris', r: String(IRIS_R), fill: cat.iris, stroke: COLORS.void, 'stroke-opacity': '0.55', 'stroke-width': '0.04' });
-  look.append(iris);
-  const striationD = STRIATION[cat.striation] ? STRIATION[cat.striation]() : '';
+  const iris = svg(doc, 'circle', { class: 'iris', r: String(IRIS_R), fill: cat.iris });
+  const shade = svg(doc, 'circle', { class: 'iris-shade', r: String(IRIS_R), fill: 'url(#iris-shade)', stroke: COLORS.void, 'stroke-opacity': '0.6', 'stroke-width': '0.05' });
+  look.append(
+    iris,
+    shade,
+    svg(doc, 'path', { class: 'fibres', d: traits.fibres.dark, fill: 'none', stroke: COLORS.void, 'stroke-opacity': String(striation.dark), 'stroke-width': '0.5', 'vector-effect': 'non-scaling-stroke' }),
+    svg(doc, 'path', { class: 'fibres-light', d: traits.fibres.light, fill: 'none', stroke: COLORS.warm, 'stroke-opacity': String(striation.light), 'stroke-width': '0.5', 'vector-effect': 'non-scaling-stroke' })
+  );
+  const striationD = striation.path();
   if (striationD) {
     look.append(svg(doc, 'path', { class: 'striation', d: striationD, fill: 'none', stroke: COLORS.void, 'stroke-opacity': '0.3', 'stroke-width': '0.5', 'vector-effect': 'non-scaling-stroke' }));
   }
   const [rx, ry] = PUPIL_SHAPES[cat.pupil] || PUPIL_SHAPES.round;
   const pupil = svg(doc, 'ellipse', { class: 'pupil', rx: f(rx), ry: f(ry), fill: COLORS.pupil });
-  const glint = svg(doc, 'circle', { class: 'glint', cx: f(-PUPIL_R * 0.4), cy: f(-PUPIL_R * 0.45), r: '0.032', fill: COLORS.bone, 'fill-opacity': '0.7' });
-  look.append(pupil, glint);
-  inside.append(hair, look);
+  look.append(pupil);
+  // The wet highlight is the light source: it follows the iris only about half as far.
+  const gloss = svg(doc, 'g', { class: 'gloss' });
+  gloss.append(
+    svg(doc, 'ellipse', { class: 'gloss-soft', cx: '-0.1', cy: '-0.13', rx: '0.1', ry: '0.055', transform: 'rotate(-28 -0.1 -0.13)', fill: 'url(#gloss)' }),
+    svg(doc, 'circle', { class: 'glint', cx: f(-PUPIL_R * 0.4), cy: f(-PUPIL_R * 0.55), r: '0.03', fill: COLORS.bone, 'fill-opacity': '0.8' })
+  );
+  inside.append(rim, look, gloss);
 
-  const lids = svg(doc, 'path', { class: 'lids', fill: COLORS.void, 'fill-opacity': '0.92' });
-  const lidHatch = svg(doc, 'path', { class: 'lid-hatch', fill: 'url(#hatch)' });
+  const upperLid = svg(doc, 'path', { class: 'lid lid-upper', fill: 'url(#lid-upper)' });
+  const lowerLid = svg(doc, 'path', { class: 'lid lid-lower', fill: 'url(#lid-lower)' });
+  const lidHatch = svg(doc, 'path', { class: 'lid-hatch', fill: 'url(#hatch)', opacity: '0.4' });
+  const crease = svg(doc, 'path', { class: 'crease', fill: 'none', stroke: COLORS.bone, 'stroke-opacity': '0.14', 'stroke-width': '0.5', 'vector-effect': 'non-scaling-stroke' });
   // A faint wisp that drifts off the seam when the eye closes. Hidden until `dust` is set to 0..1.
   const dust = svg(doc, 'path', { class: 'dust', d: 'M-0.12 0C-0.02 -0.14 0.1 -0.1 0.18 -0.26', fill: 'none', stroke: COLORS.bone, 'stroke-width': '0.6', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke', opacity: '0' });
   const ring = svg(doc, 'ellipse', { class: 'ring', rx: '1.14', ry: '0.78', fill: 'none', stroke: COLORS.bone, 'stroke-width': '2', 'vector-effect': 'non-scaling-stroke' });
   const hit = svg(doc, 'circle', { class: 'hit', r: '1.1', fill: 'transparent' });
 
-  root.append(halo, sclera, clip, inside, lids, lidHatch);
+  root.append(halo, sclera, clip, inside, upperLid, lowerLid, lidHatch, crease);
+  let lashes = null;
+  if (detail) {
+    lashes = svg(doc, 'path', { class: 'lashes', fill: 'none', stroke: COLORS.bone, 'stroke-opacity': '0.4', 'stroke-width': '0.6', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' });
+    root.append(lashes);
+  }
   let extra = null;
   if (eye.isOthers) {
     extra = svg(doc, 'path', { class: 'extra-lid', fill: 'none', stroke: COLORS.bone, 'stroke-opacity': '0.25', 'stroke-width': '0.5', 'vector-effect': 'non-scaling-stroke' });
@@ -155,14 +203,16 @@ export function createEyeView(doc, eye, placement, index, options = {}) {
   const view = {
     node: root,
     eye,
+    traits,
+    shape,
     // Current values. `set` changes them; `flush` writes what changed.
-    state: { cx: placement.cx, cy: placement.cy, r: placement.r, scale: 1, openness: 0, lookX: 0, lookY: 0, dilate: 1, fade: eye.closed ? 1 : 0, dust: -1 },
+    state: { cx: placement.cx, cy: placement.cy, r: placement.r, scale: 1, openness: 0, lookX: 0, lookY: 0, dilate: 1, shx: 0, shy: 0, fade: eye.closed ? 1 : 0, dust: -1 },
     applied: {},
     dirty: true,
 
     /**
      * Changes some state values. Nothing is drawn until `flush`.
-     * @param {Partial<{scale: number, openness: number, lookX: number, lookY: number, dilate: number, fade: number, dust: number}>} patch
+     * @param {Partial<{scale: number, openness: number, lookX: number, lookY: number, dilate: number, shx: number, shy: number, fade: number, dust: number}>} patch
      * @returns {boolean} Whether anything changed.
      */
     set(patch) {
@@ -197,20 +247,27 @@ export function createEyeView(doc, eye, placement, index, options = {}) {
           apply(value);
         }
       };
-      write('transform', `translate(${f(s.cx)} ${f(s.cy)}) scale(${f(s.r * s.scale)})`, (v) => root.setAttribute('transform', v));
+      const x = s.cx + s.shx * s.r;
+      const y = s.cy + s.shy * s.r;
+      write('transform', `translate(${f(x)} ${f(y)}) rotate(${f(traits.tilt)}) scale(${f(s.r * s.scale)})`, (v) => root.setAttribute('transform', v));
       write('openness', Math.round(s.openness * 500) / 500, (o) => {
-        const g = lidGeometry(o);
+        const g = lidGeometry(o, shape);
         sclera.setAttribute('d', g.almond);
         clipShape.setAttribute('d', g.almond);
+        rim.setAttribute('d', g.almond);
         hair.setAttribute('d', g.hair);
-        lids.setAttribute('d', g.lids);
+        upperLid.setAttribute('d', g.upperLid);
+        lowerLid.setAttribute('d', g.lowerLid);
         lidHatch.setAttribute('d', g.lids);
+        crease.setAttribute('d', g.crease);
+        if (lashes) lashes.setAttribute('d', g.lashes);
         if (extra) extra.setAttribute('d', g.extra);
         const visible = o > 0.001;
         halo.setAttribute('opacity', visible ? '1' : '0');
-        sclera.setAttribute('fill-opacity', visible ? '0.85' : '0');
+        sclera.setAttribute('fill-opacity', visible ? '0.9' : '0');
       });
       write('look', `translate(${f(s.lookX)} ${f(s.lookY)})`, (v) => look.setAttribute('transform', v));
+      write('gloss', `translate(${f(s.lookX * 0.5)} ${f(s.lookY * 0.5)})`, (v) => gloss.setAttribute('transform', v));
       write('dilate', f(s.dilate), (k) => pupil.setAttribute('transform', `scale(${k})`));
       // A closed eye settles to a seam at 50% opacity.
       write('fade', f(1 - 0.5 * s.fade), (v) => root.setAttribute('opacity', v));

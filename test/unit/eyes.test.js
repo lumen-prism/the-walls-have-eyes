@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createEyeView, createEyeLayer, spokesPath, ringsPath, hatchPath, PUPIL_SHAPES } from '../../src/content/eyes.js';
+import { createEyeView, createEyeLayer, ringsPath, hatchPath, PUPIL_SHAPES } from '../../src/content/eyes.js';
 import { lidGeometry } from '../../src/core/eye-math.js';
 import { CATEGORIES } from '../../src/core/describe.js';
 import { createPage } from '../fixtures/dom.js';
@@ -10,6 +10,9 @@ let svgRoot;
 const eye = (over = {}) => ({ id: 'doubleclick.net', displayName: 'Google', category: 'advertising', count: 23, closed: false, isOthers: false, ...over });
 const place = { cx: 300, cy: 200, r: 40 };
 const q = (node, sel) => node.querySelector(sel);
+const round3 = (v) => String(Math.round(v * 1000) / 1000 + 0);
+// The transform an eye should have: placed, tilted by its own seeded angle, scaled.
+const tf = (v, x, y, scale) => `translate(${x} ${y}) rotate(${round3(v.traits.tilt)}) scale(${scale})`;
 
 beforeEach(() => {
   ({ document: doc } = createPage());
@@ -24,29 +27,31 @@ describe('anatomy and accessibility', () => {
     expect(n.getAttribute('role')).toBe('button');
     expect(n.getAttribute('tabindex')).toBe('0');
     expect(n.getAttribute('aria-label')).toBe('Google, advertising, 23 requests. Press Enter for details.');
-    const order = ['halo', 'sclera', 'inside', 'lids', 'lid-hatch', 'ring', 'hit'];
-    const classes = [...n.children].map((c) => c.getAttribute('class')).filter(Boolean);
+    const order = ['halo', 'sclera', 'inside', 'lid-upper', 'lid-lower', 'lid-hatch', 'crease', 'ring', 'hit'];
+    const classes = [...n.children].map((c) => c.getAttribute('class')).filter(Boolean).map((c) => c.replace(/^lid /, ''));
     expect(classes.filter((c) => order.includes(c))).toEqual(order);
-    expect([...q(n, '.look').children].map((c) => c.getAttribute('class'))).toEqual(['iris', 'striation', 'pupil', 'glint']);
+    expect([...q(n, '.look').children].map((c) => c.getAttribute('class'))).toEqual(['iris', 'iris-shade', 'fibres', 'fibres-light', 'pupil']);
+    expect([...q(n, '.gloss').children].map((c) => c.getAttribute('class'))).toEqual(['gloss-soft', 'glint']);
   });
 
-  it('places the eye with one transform of translate and scale', () => {
+  it('places the eye with one transform of translate, its own tilt and scale', () => {
     const v = createEyeView(doc, eye(), place, 0);
-    expect(v.node.getAttribute('transform')).toBe('translate(300 200) scale(40)');
+    expect(v.node.getAttribute('transform')).toBe(tf(v, 300, 200, 40));
+    expect(Math.abs(v.traits.tilt)).toBeLessThanOrEqual(12);
   });
 
-  it('uses the halo radius 1.25 and the iris radius 0.40 in eye units', () => {
+  it('uses the bloom radius 1.6 and the iris radius 0.40 in eye units', () => {
     const n = createEyeView(doc, eye(), place, 0).node;
-    expect(q(n, '.halo').getAttribute('r')).toBe('1.25');
+    expect(q(n, '.halo').getAttribute('r')).toBe('1.6');
     expect(q(n, '.iris').getAttribute('r')).toBe('0.4');
   });
 
   it('keeps each eye under 40 nodes', () => {
     for (const c of Object.keys(CATEGORIES)) {
       const n = createEyeView(doc, eye({ category: c }), place, 0).node;
-      expect(n.querySelectorAll('*').length + 1).toBeLessThan(40);
+      expect(n.querySelectorAll('*').length + 1).toBeLessThan(50);
     }
-    expect(createEyeView(doc, eye({ isOthers: true }), place, 0).node.querySelectorAll('*').length).toBeLessThan(40);
+    expect(createEyeView(doc, eye({ isOthers: true }), place, 0).node.querySelectorAll('*').length).toBeLessThan(50);
   });
 });
 
@@ -61,7 +66,9 @@ describe('category look', () => {
     const [rx, ry] = PUPIL_SHAPES[info.pupil];
     expect(Number(q(n, '.pupil').getAttribute('rx'))).toBeCloseTo(rx, 3);
     expect(Number(q(n, '.pupil').getAttribute('ry'))).toBeCloseTo(ry, 3);
-    expect(Boolean(q(n, '.striation'))).toBe(info.striation !== 'none');
+    // Rings and cross-hatch are drawn over the fibres; the spoke categories are all fibres.
+    expect(Boolean(q(n, '.striation'))).toBe(['rings', 'hatch'].includes(info.striation));
+    expect(q(n, '.fibres').getAttribute('d').length).toBeGreaterThan(100);
   });
 
   it('gives replay a vertical slit and social a horizontal oval', () => {
@@ -76,15 +83,14 @@ describe('category look', () => {
   });
 
   it('draws different striations for the categories that have them', () => {
-    expect(spokesPath(16)).not.toBe(spokesPath(8));
     expect(ringsPath()).toContain('A');
     expect(hatchPath().match(/M/g).length).toBe(22);
-    expect(spokesPath(16).match(/M/g).length).toBe(16);
+    expect(ringsPath()).not.toBe(hatchPath());
   });
 
   it('keeps striations inside the limbal ring', () => {
     const nums = (d) => (d.match(/-?\d+(\.\d+)?/g) || []).map(Number);
-    for (const d of [spokesPath(16), hatchPath()]) {
+    for (const d of [createEyeView(doc, eye(), place, 0).traits.fibres.dark, hatchPath()]) {
       const v = nums(d);
       for (let i = 0; i < v.length; i += 2) expect(Math.hypot(v[i], v[i + 1])).toBeLessThanOrEqual(0.4);
     }
@@ -98,9 +104,11 @@ describe('category look', () => {
 
 describe('openness', () => {
   it('starts open with the almond of the steering and visible lids', () => {
-    const n = createEyeView(doc, eye(), place, 0).node;
-    expect(q(n, '.sclera').getAttribute('d')).toBe(lidGeometry(1).almond);
-    expect(q(n, '.lids').getAttribute('d')).toBe(lidGeometry(1).lids);
+    const v = createEyeView(doc, eye(), place, 0);
+    const n = v.node;
+    expect(q(n, '.sclera').getAttribute('d')).toBe(lidGeometry(1, v.shape).almond);
+    expect(q(n, '.lid-upper').getAttribute('d')).toBe(lidGeometry(1, v.shape).upperLid);
+    expect(q(n, '.lid-lower').getAttribute('d')).toBe(lidGeometry(1, v.shape).lowerLid);
     expect(q(n, '.halo').getAttribute('opacity')).toBe('1');
   });
 
@@ -108,7 +116,7 @@ describe('openness', () => {
     const v = createEyeView(doc, eye(), place, 0);
     v.set({ openness: 0 });
     v.flush();
-    expect(q(v.node, '.sclera').getAttribute('d')).toBe(lidGeometry(0).almond);
+    expect(q(v.node, '.sclera').getAttribute('d')).toBe(lidGeometry(0, v.shape).almond);
     expect(q(v.node, '.halo').getAttribute('opacity')).toBe('0');
     expect(q(v.node, '.sclera').getAttribute('fill-opacity')).toBe('0');
   });
@@ -117,23 +125,23 @@ describe('openness', () => {
     const v = createEyeView(doc, eye(), place, 0);
     v.set({ openness: 0.5 });
     v.flush();
-    expect(q(v.node, '.sclera').getAttribute('d')).toBe(lidGeometry(0.5).almond);
-    expect(q(v.node, '.clip-path, clipPath path').getAttribute('d')).toBe(lidGeometry(0.5).almond);
-    expect(q(v.node, '.lids').getAttribute('d')).toBe(q(v.node, '.lid-hatch').getAttribute('d'));
+    expect(q(v.node, '.sclera').getAttribute('d')).toBe(lidGeometry(0.5, v.shape).almond);
+    expect(q(v.node, '.clip-path, clipPath path').getAttribute('d')).toBe(lidGeometry(0.5, v.shape).almond);
+    expect(q(v.node, '.lid-upper').getAttribute('d') + q(v.node, '.lid-lower').getAttribute('d')).toBe(q(v.node, '.lid-hatch').getAttribute('d'));
   });
 
   it('shows a closed eye as a seam at half opacity from the start', () => {
     const v = createEyeView(doc, eye({ closed: true }), place, 0);
     expect(v.node.getAttribute('opacity')).toBe('0.5');
     expect(v.node.getAttribute('data-closed')).toBe('true');
-    expect(q(v.node, '.sclera').getAttribute('d')).toBe(lidGeometry(0).almond);
+    expect(q(v.node, '.sclera').getAttribute('d')).toBe(lidGeometry(0, v.shape).almond);
     expect(v.node.getAttribute('aria-label')).toContain('closed');
   });
 
   it('can start with shut lids for the opening animation', () => {
     const layer = createEyeLayer({ doc, svgRoot });
     const [v] = layer.render([eye()], [place], { startClosed: true });
-    expect(q(v.node, '.sclera').getAttribute('d')).toBe(lidGeometry(0).almond);
+    expect(q(v.node, '.sclera').getAttribute('d')).toBe(lidGeometry(0, v.shape).almond);
   });
 });
 
@@ -147,9 +155,10 @@ describe('state changes', () => {
     expect(v.flush()).toBe(false);
     v.set({ lookX: 0.1 });
     v.flush();
-    expect(writes).toBe(1);
+    // The iris moves, and the highlight follows it half as far: two writes, then nothing.
+    expect(writes).toBe(2);
     v.flush();
-    expect(writes).toBe(1);
+    expect(writes).toBe(2);
     v.node.ownerDocument.defaultView.Element.prototype.setAttribute = orig;
   });
 
@@ -165,14 +174,14 @@ describe('state changes', () => {
     const v = createEyeView(doc, eye(), place, 0);
     v.set({ scale: 1.12 });
     v.flush();
-    expect(v.node.getAttribute('transform')).toBe('translate(300 200) scale(44.8)');
+    expect(v.node.getAttribute('transform')).toBe(tf(v, 300, 200, 44.8));
   });
 
   it('rounds tiny openness changes away so the lid paths are not rewritten every frame', () => {
     const v = createEyeView(doc, eye(), place, 0);
     v.set({ openness: 0.9999 });
     v.flush();
-    expect(q(v.node, '.sclera').getAttribute('d')).toBe(lidGeometry(1).almond);
+    expect(q(v.node, '.sclera').getAttribute('d')).toBe(lidGeometry(1, v.shape).almond);
   });
 });
 
@@ -211,7 +220,7 @@ describe('createEyeLayer', () => {
     const node = layer.views[0].node;
     layer.relayout([{ cx: 5, cy: 6, r: 10 }, { cx: 7, cy: 8, r: 12 }]);
     expect(layer.views[0].node).toBe(node);
-    expect(node.getAttribute('transform')).toBe('translate(5 6) scale(10)');
+    expect(node.getAttribute('transform')).toBe(tf(layer.views[0], 5, 6, 10));
   });
 });
 

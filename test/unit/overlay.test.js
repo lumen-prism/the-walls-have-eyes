@@ -310,7 +310,7 @@ describe('motion wiring', () => {
     page.window.dispatchEvent(move);
     frames.advance(1500);
     for (const v of overlay.debug.views) {
-      expect((v.state.lookX / 0.22) ** 2 + (v.state.lookY / 0.12) ** 2).toBeLessThanOrEqual(1 + 1e-9);
+      expect((v.state.lookX / 0.32) ** 2 + (v.state.lookY / 0.18) ** 2).toBeLessThanOrEqual(1 + 1e-9);
     }
     expect(overlay.debug.views.some((v) => v.state.lookX !== 0)).toBe(true);
   });
