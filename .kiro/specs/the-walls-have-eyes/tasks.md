@@ -52,10 +52,10 @@ Rules for the builder:
   - [x] 8.1 `CATEGORIES` (label, plain-words sentence, iris color, pupil shape, striation), `formatCounter`. Unit tests: every category has all fields and the sentences from R2.5; counter strings for 0, 1, many, some closed, all closed. Property P18.
   - _Requirements: R2.5, R2.6_ _Properties: P18_
 
-- [ ] 9. `core/layout.js`
+- [x] 9. `core/layout.js`
   - [x] 9.1 `radiusFor`. Unit tests at 0, 1, 300, 10000 and strictly increasing up to 300.
   - [x] 9.2 `layoutEyes`. Unit tests: 1 eye, 10 eyes, 60 and 61 eyes at 320 x 240 with a reserved bar (this pins the feasibility claim in design 3.2), identical counts, empty input, resize gives a valid new layout.
-  - [ ] 9.3 Property tests P10, P11, P12, P13 over generated counts (0 to 5000), 1 to 61 eyes, viewports from 320 x 240 to 2560 x 1440, random reserved rectangles inside the viewport.
+  - [x] 9.3 Property tests P10, P11, P12, P13 over generated counts (0 to 5000), 1 to 61 eyes, viewports from 320 x 240 to 2560 x 1440, random reserved rectangles inside the viewport.
   - _Requirements: R3.4, R3.5, R3.6_ _Properties: P10, P11, P12, P13_
 
 - [ ] 10. `core/scene.js`
