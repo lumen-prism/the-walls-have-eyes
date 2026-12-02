@@ -40,6 +40,7 @@ import http.server
 import json
 import math
 import os
+import re
 import shutil
 import tempfile
 import threading
@@ -95,7 +96,7 @@ def pick_trackers(n):
     return chosen
 
 
-def fixture_page(domains):
+def fixture_page(domains, theme='light'):
     """A news-like page whose images request the given tracker domains, a different number of times each."""
     images = []
     for i, domain in enumerate(domains):
@@ -105,27 +106,61 @@ def fixture_page(domains):
         '<p>The council met on Tuesday evening to discuss the new tram line. Residents spoke for and against, '
         'and the vote was put off until the spring. A final report is expected before the end of the year.</p>'
         for _ in range(14))
+    ground, ink, bar = ('#14131a', '#d8d4cc', '#1c1b24') if theme == 'dark' else ('#f4f1ea', '#222', '#fff')
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Local news fixture</title>
-<style>body{{margin:0;font:18px/1.55 Georgia,serif;color:#222;background:#f4f1ea}}
-header{{position:sticky;top:0;background:#fff;border-bottom:1px solid #ccc;padding:14px 24px;font-weight:bold}}
-main{{max-width:680px;margin:0 auto;padding:24px}}h1{{font-size:34px;line-height:1.15}}img{{position:absolute;left:-9px}}</style>
-</head><body><header>The Evening Ledger</header><main><h1>Tram line vote put off until spring</h1>{paragraphs}</main>
+<link rel="stylesheet" href="/page.css">
+</head><body style="background:{ground};color:{ink}"><header style="background:{bar}">The Evening Ledger</header><main><h1>Tram line vote put off until spring</h1>{paragraphs}</main>
 {''.join(images)}</body></html>"""
 
 
-def serve_fixture(domains):
-    """Serves the fixture page on 127.0.0.1 in a thread. Returns (server, url, temp_dir)."""
+FIXTURE_CSS = """body{margin:0;font:18px/1.55 Georgia,serif}
+header{position:sticky;top:0;border-bottom:1px solid #ccc;padding:14px 24px;font-weight:bold}
+main{max-width:680px;margin:0 auto;padding:24px}h1{font-size:34px;line-height:1.15}img{position:absolute;left:-9px}"""
+
+MINI_PDF = b"""%PDF-1.1
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj
+trailer<</Root 1 0 R>>
+%%EOF
+"""
+
+
+def serve_fixture(domains, csp=None, theme='light', layout='page'):
+    """Serves the fixture on 127.0.0.1 in a thread. Returns (server, url, temp_dir).
+
+    csp:    a Content-Security-Policy header to send with every file (for the strict-CSP check).
+    theme:  'light' or 'dark' page colors.
+    layout: 'page' (one article), 'frameset' (two frames, trackers in both) or 'pdf' (a tiny PDF).
+    """
     directory = tempfile.mkdtemp(prefix='twhe-fixture-')
-    with open(os.path.join(directory, 'index.html'), 'w', encoding='utf-8') as f:
-        f.write(fixture_page(domains))
-    class Quiet(http.server.SimpleHTTPRequestHandler):
+    write = lambda name, text, mode='w': open(os.path.join(directory, name), mode, **({} if 'b' in mode else {'encoding': 'utf-8'})).write(text)
+    write('page.css', FIXTURE_CSS)
+    entry = 'index.html'
+    if layout == 'frameset':
+        half = len(domains) // 2
+        write('a.html', fixture_page(domains[:half], theme))
+        write('b.html', fixture_page(domains[half:], theme))
+        write('index.html', '<!doctype html><html><head><title>Frames</title></head>'
+                            '<frameset cols="50%,50%"><frame src="a.html"><frame src="b.html"></frameset></html>')
+    elif layout == 'pdf':
+        write('doc.pdf', MINI_PDF, 'wb')
+        entry = 'doc.pdf'
+    else:
+        write('index.html', fixture_page(domains, theme))
+
+    class Handler(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a, **k):
             pass
 
-    handler = functools.partial(Quiet, directory=directory)
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
+        def end_headers(self):
+            if csp:
+                self.send_header('Content-Security-Policy', csp)
+            super().end_headers()
+
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=directory))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    return server, f'http://127.0.0.1:{server.server_address[1]}/', directory
+    return server, f'http://127.0.0.1:{server.server_address[1]}/{"" if entry == "index.html" else entry}', directory
 
 
 async def counter_text(cdp):
@@ -236,6 +271,15 @@ async def click_text_in_overlay(cdp, page, text):
         return False
     await page.mouse.click(*center)
     return True
+
+
+async def click_open_again(page):
+    """Presses the first "Open again: <domain>" button on the settings page."""
+    try:
+        await page.get_by_role('button', name=re.compile(r'^Open again')).first.click(timeout=3000)
+        return True
+    except Exception:
+        return False
 
 
 async def click_text(page, text, timeout=3000):
@@ -396,7 +440,7 @@ async def main():
                     await extra.wait_for_timeout(600)
                     if name.endswith('options.html'):
                         await click_text(extra, 'Sound: off')
-                        await click_text(extra, 'Open again')
+                        await click_open_again(extra)
                         await click_text(extra, 'Forget everything we remember')
                         await click_text(extra, 'Yes, forget')
                     await extra.wait_for_timeout(600)
