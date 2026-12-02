@@ -166,3 +166,111 @@ describe('closed trackers', () => {
     expect(g.map((x) => [x.displayName, x.domains.length])).toEqual([['Adco', 2], ['Statly', 1]]);
   });
 });
+
+describe('the settings page', () => {
+  it('has no company list, but the closed trackers and the breakage note', async () => {
+    await setup('options', reply({ blocked: blockedList }));
+    expect(q('h1').textContent).toBe('The Walls Have Eyes: settings');
+    expect(qa('.company')).toHaveLength(0);
+    expect(qa('.closed-group')).toHaveLength(2);
+    expect(q('.breakage').textContent).toBe(BREAKAGE_NOTE);
+    expect(sent[0]).toEqual({ type: 'getTabData' });
+  });
+
+  it('says that closing a tracker can occasionally break a site, and that it can be opened again', () => {
+    expect(BREAKAGE_NOTE).toMatch(/break a site/);
+    expect(BREAKAGE_NOTE).toMatch(/open the eye again/);
+  });
+
+  it('shows the dataset credit line with both licenses', async () => {
+    await setup('options', reply());
+    const credit = q('.credit').textContent;
+    expect(credit).toBe(CREDIT_LINE);
+    for (const word of ['DuckDuckGo', 'CC BY-NC-SA 4.0', 'non-commercial', 'Public Suffix List', 'MPL-2.0']) expect(credit).toContain(word);
+  });
+
+  it('opens Open again from the settings page too', async () => {
+    await setup('options', reply({ blocked: blockedList }));
+    qa('.open-again')[2].click();
+    await tick();
+    expect(sent.find((m) => m.type === 'unblock')).toEqual({ type: 'unblock', domains: ['stats.example'] });
+  });
+});
+
+describe('the sound toggle', () => {
+  it('shows "Sound: off" by default and sends the opposite value when pressed', async () => {
+    await setup('options', reply());
+    expect(q('.sound').textContent).toBe('Sound: off');
+    expect(q('.sound').getAttribute('aria-pressed')).toBe('false');
+    replies.getTabData = () => reply({ settings: { sound: true } });
+    q('.sound').click();
+    await tick();
+    expect(sent.find((m) => m.type === 'setSetting')).toEqual({ type: 'setSetting', key: 'sound', value: true });
+    expect(q('.sound').textContent).toBe('Sound: on');
+    expect(q('.sound').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('turns sound off again from "on"', async () => {
+    await setup('options', reply({ settings: { sound: true } }));
+    expect(q('.sound').textContent).toBe('Sound: on');
+    q('.sound').click();
+    await tick();
+    expect(sent.find((m) => m.type === 'setSetting')).toEqual({ type: 'setSetting', key: 'sound', value: false });
+  });
+});
+
+describe('forgetting', () => {
+  it('asks for confirmation first and sends nothing until it is given', async () => {
+    await setup('options', reply());
+    expect(q('.confirm').hidden).toBe(true);
+    q('button.forget').click();
+    expect(q('.confirm').hidden).toBe(false);
+    expect(q('.confirm .note').textContent).toMatch(/does not change closed eyes or settings/);
+    await tick();
+    expect(sent.some((m) => m.type === 'forgetHistory')).toBe(false);
+  });
+
+  it('can be cancelled', async () => {
+    await setup('options', reply());
+    q('button.forget').click();
+    q('.forget-no').click();
+    expect(q('.confirm').hidden).toBe(true);
+    expect(q('button.forget').hidden).toBe(false);
+    expect(sent.some((m) => m.type === 'forgetHistory')).toBe(false);
+  });
+
+  it('forgets history only, then says so', async () => {
+    await setup('options', reply());
+    q('button.forget').click();
+    q('.forget-yes').click();
+    await tick();
+    expect(sent.filter((m) => m.type === 'forgetHistory')).toEqual([{ type: 'forgetHistory' }]);
+    expect(sent.some((m) => m.type === 'unblock' || m.type === 'setSetting')).toBe(false);
+    expect(q('.forget .status').textContent).toBe('Everything we remembered has been forgotten.');
+    expect(q('.confirm').hidden).toBe(true);
+  });
+
+  it('says so when forgetting failed', async () => {
+    await setup('options', reply());
+    replies.forgetHistory = () => ({ ok: false });
+    q('button.forget').click();
+    q('.forget-yes').click();
+    await tick();
+    expect(q('.forget .status').textContent).toBe('Could not forget. Please try again.');
+  });
+
+  it('survives a failing message channel', async () => {
+    await setup('options', reply());
+    chrome.runtime.sendMessage = async () => { throw new Error('gone'); };
+    q('button.forget').click();
+    q('.forget-yes').click();
+    await tick();
+    expect(q('.forget .status').textContent).toBe('Could not forget. Please try again.');
+  });
+
+  it('is a button with a plain name, with focus moving to Cancel for safety', async () => {
+    await setup('options', reply());
+    q('button.forget').click();
+    expect(doc.activeElement).toBe(q('.forget-no'));
+  });
+});

@@ -132,9 +132,9 @@ Rules for the builder:
 
 ## Phase E. Popup and settings
 
-- [ ] 24. Popup and options pages
+- [x] 24. Popup and options pages
   - [x] 24.1 `popup.html`, `options.html`, `popup.js` and shared CSS following the design steering: company list with iris dots, empty state, closed trackers with "Open again". jsdom tests: list order, hostile strings as text, unblock sends the right message.
-  - [ ] 24.2 Options mode: sound toggle, "Forget everything we remember" (with a confirm step), breakage note, dataset credit and license line. Tests for each control.
+  - [x] 24.2 Options mode: sound toggle, "Forget everything we remember" (with a confirm step), breakage note, dataset credit and license line. Tests for each control.
   - _Requirements: R6.7, R6.10, R7.2, R8.1 to R8.7, R9.4_
 
 ## Phase F. Polish and verification
