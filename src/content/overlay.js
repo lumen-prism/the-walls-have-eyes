@@ -312,6 +312,8 @@ export function createOverlay({ document, window, chrome, random = Math.random, 
         eye.closed = true;
       }
     }
+    // The eye's accessible name says "closed" from now on, not only after a reload.
+    for (const view of current.views || []) view.syncClosed();
     current.bar.setSummary(counts(current));
   }
 

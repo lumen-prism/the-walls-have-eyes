@@ -227,6 +227,12 @@ export function createEyeView(doc, eye, placement, index, options = {}) {
       return changed;
     },
 
+    /** Updates `data-closed` and the accessible name after the eye was closed in this session. */
+    syncClosed() {
+      root.setAttribute('data-closed', eye.closed ? 'true' : 'false');
+      root.setAttribute('aria-label', eyeAriaLabel(eye));
+    },
+
     /**
      * Moves the eye (after a resize).
      * @param {{cx: number, cy: number, r: number}} p

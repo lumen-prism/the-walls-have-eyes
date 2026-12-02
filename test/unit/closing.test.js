@@ -56,6 +56,18 @@ describe('Close this eye', () => {
     expect(eyes()[2].getAttribute('opacity')).toBe('0.5');
   });
 
+  it('updates the eye\'s accessible name and data-closed when it is closed in this session', async () => {
+    expect(eyes()[2].getAttribute('aria-label')).not.toContain('closed');
+    click(eyes()[2]);
+    frames.advance(300);
+    overlay.debug.shadow.querySelector('.close-eye').click();
+    await flush();
+    expect(eyes()[2].getAttribute('aria-label')).toMatch(/, closed\. Press Enter for details\.$/);
+    expect(eyes()[2].getAttribute('data-closed')).toBe('true');
+    expect(eyes()[1].getAttribute('aria-label')).not.toContain('closed');
+    expect(eyes()[1].getAttribute('data-closed')).toBe('false');
+  });
+
   it('says "This eye is closed." in the label afterwards', async () => {
     click(eyes()[0]);
     frames.advance(300); // the poke: the label opens after the flinch
@@ -131,6 +143,16 @@ describe('Close them all', () => {
     await flush();
     expect(blocks()).toHaveLength(1);
     expect(blocks()[0].domains).toEqual(['t0.example', 't1.example', 't2.example', 't3.example', 't4.example', 't5.example']);
+  });
+
+  it('names every eye as closed once the wave is over', async () => {
+    closeAll().click();
+    await flush();
+    frames.advance(6000);
+    for (const g of eyes()) {
+      expect(g.getAttribute('aria-label')).toMatch(/, closed\. Press Enter for details\.$/);
+      expect(g.getAttribute('data-closed')).toBe('true');
+    }
   });
 
   it('shuts the eyes in a wave: nearer the bar first, each after a delay that grows with its distance', async () => {
