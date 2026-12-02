@@ -74,7 +74,7 @@ Terms follow `.kiro/steering/product.md`: a **tracker** is one dataset-listed th
 
 1. WHEN the user chooses "Close this eye", THE system SHALL add a declarativeNetRequest dynamic rule that blocks requests to that tracker domain (and its subdomains), and THE overlay SHALL animate the eye shut.
 2. THE blocking rule SHALL apply only to third-party requests and SHALL NOT block main frame navigation, so that the user can still visit the tracker's own website.
-3. WHEN the user chooses "Close them all", THE overlay SHALL close every open eye in sequence about 120 ms apart, THE system SHALL block all those trackers, and THEN THE room SHALL darken a further step and the sound SHALL fade out.
+3. WHEN the user chooses "Close them all", THE overlay SHALL close every open eye in a wave that ripples outward from the counter bar (each eye shuts after a delay that grows with its distance from the bar), THE system SHALL block all those trackers, and THEN THE room SHALL darken a further step and the sound SHALL fade out.
 4. THE system SHALL keep each rule's id stable for its domain: blocking the same domain twice SHALL NOT create a second rule, and different domains SHALL NOT share an id.
 5. THE system SHALL persist blocked trackers across browser restarts, and SHALL NOT lose or duplicate rules when the service worker restarts.
 6. IF adding a rule fails (for example a rule limit), THEN THE overlay SHALL leave the eye open and tell the user "This eye could not be closed." and the existing rules SHALL remain unchanged.

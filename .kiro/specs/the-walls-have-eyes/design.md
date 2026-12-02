@@ -42,7 +42,7 @@ The service worker owns every `chrome.*` privilege and all persistent state. The
 | `describe.js` | `CATEGORIES`, `plainWords(category)`, `categoryLabel(category)`, `formatCounter(summary)` | Texts from `requirements.md` R2.5 and `.kiro/steering/design.md`. |
 | `scene.js` | `buildScene(summary, maxEyes = 60)` | Picks the top 60 trackers and builds one "others" eye from the rest, with the member list and summed count. |
 | `layout.js` | `radiusFor(count)`, `layoutEyes(items, viewport, reserved, seed)` | See 3.2. |
-| `eye-math.js` | `pupilOffset(target, center, r)`, `nextBlinkDelay(rand)`, `easeOutCubic(t)`, `lerp(a, b, t)` | `pupilOffset` clamps to the ellipse `(x/0.22r)^2 + (y/0.12r)^2 <= 1`. `nextBlinkDelay` returns 3000 to 9000 ms. |
+| `eye-math.js` | `pupilOffset(target, center, r)`, `nextBlinkDelay(rand)`, `easeOutCubic(t)`, `lerp(a, b, t)` | `pupilOffset` clamps to the ellipse `(x/0.32r)^2 + (y/0.18r)^2 <= 1` along the eye's own tilted axes. `traits.js` (`eyeTraits`) derives tilt, almond shape, follow speed and vein/fibre/lash paths from the tracker id; `eye-math.js` also has `waveDelays` for the close-all wave. `nextBlinkDelay` returns 3000 to 9000 ms. |
 | `blocking-rules.js` | `allocateRuleIds(blockedMap, nextId, domains)`, `buildRule(domain, id)` | See 3.3. |
 
 ### 2.2 `src/background`

@@ -106,7 +106,7 @@ Rules for the builder:
 - [ ] 19. Eye rendering
   - [x] 19.1 `content/eyes.js` static rendering: SVG anatomy layers for each category (iris color, striation, pupil shape), openness value drives the lids, accessible name and `role="button"`, `tabindex`. jsdom tests: one group per eye, correct category attributes, aria-label text, hostile strings stay text.
   - [x] 19.2 Wire `getTabData`, `summarize`, `buildScene`, `layoutEyes` (seeded with the site) and relayout on resize. Test with a fake `runtime.sendMessage`.
-  - [ ] 19.3 Manual check against `.kiro/steering/design.md`: take a screenshot at 1440 x 900 with 12, 37 and 61 eyes and add them to `docs/screenshots/`.
+  - [ ] 19.3 Manual check (`scripts/e2e-screenshot.py`) against `.kiro/steering/design.md`: take a screenshot at 1440 x 900 with 12, 37 and 61 eyes and add them to `docs/screenshots/`.
   - _Requirements: R3.3 to R3.7, R11.7_
 
 - [x] 20. Motion
@@ -121,7 +121,7 @@ Rules for the builder:
 
 - [ ] 22. Closing eyes and the bar
   - [x] 22.1 `content/bar.js`: counter with `aria-live`, states from design steering, "Close them all", "Manage", "Done". Reserve the bar rectangle for `layoutEyes`. Tests for each counter state and for the reserved rectangle.
-  - [x] 22.2 "Close this eye": send `block`, animate shut on success, show "This eye could not be closed." on failure. "Close them all": 120 ms stagger, then the darker step. Tests with a fake clock and a fake message channel, including a rejected block.
+  - [x] 22.2 "Close this eye": send `block`, animate shut on success, show "This eye could not be closed." on failure. "Close them all": a wave by distance from the bar, then the darker step. Tests with a fake clock and a fake message channel, including a rejected block.
   - [ ] 22.3 Manual check on a real site: close an eye, reload, the tracker's requests are blocked (check DevTools Network), "Open again" restores them.
   - _Requirements: R2.6, R6.1, R6.3, R6.6, R6.8, R6.9_
 
@@ -171,3 +171,15 @@ Rules for the builder:
   - [ ] 31.1 `scripts/package.mjs` zips `dist/` to `the-walls-have-eyes-<version>.zip` (git-ignored). Run the full suite (`npm test`, `npm run lint:manifest`, `npm run build`), load the final build unpacked, run the QA checklist once more.
   - [ ] 31.2 Tag `v1.0.0`. Submit before **Dec 4 2026, 2:00 PM PT**; leave a day of margin for the video.
   - _Requirements: R11.2, R11.3, R11.4, R11.6_
+
+## Phase F. Polish pass (first real-browser run)
+
+- [ ] 32. Polish pass
+  - [ ] 32.1 Steering updated first (`.kiro/steering/design.md`).
+  - [ ] 32.2 A dark room: backdrop dim at brightness 0.22 and saturation 0.4, heavy vignette, full viewport.
+  - [ ] 32.3 `core/traits.js` with property tests: tilt in [-12, 12], seeded and deterministic, shapes differ between ids.
+  - [ ] 32.4 Eye rendering: no outline, gradients, veins, fibres, lashes, soft lids, bloom, tilt, per-eye shape.
+  - [ ] 32.5 Pupils: iris and pupil travel 0.32r by 0.18r in the tilted frame, per-eye lag, nearness within 2r. Tests for the bounds.
+  - [ ] 32.6 Poke flinch before the label, squeeze on close, close-all wave (`waveDelays` with tests).
+  - [ ] 32.7 Clustered layout with a calm middle. Property tests keep P10 and P11 and add the calm-middle property.
+  - [ ] 32.8 Before and after screenshots in `docs/screenshots/`.

@@ -4,7 +4,7 @@ inclusion: always
 
 # Visual language
 
-Dreamcore meets gothic etching. A dim room, fine engraved lines, an old museum label. Restraint is the whole effect: few elements, slow motion, exact detail. If a choice looks like a Halloween store, undo it.
+Dreamcore meets gothic etching. A dark room, fine engraved lines, an old museum label. Restraint is the whole effect: few elements, slow motion, exact detail. The eyes are the brightest things on screen and seem to float in the dark. They are individuals: no two are identical, and they react to the visitor. If a choice looks like a Halloween store, undo it.
 
 ## Palette
 
@@ -29,31 +29,34 @@ Iris by category (color is never the only signal, see pupil shapes):
 | social | verdigris `#3f8f8a` | horizontal oval | radial spokes, sparse |
 | other | ash `#8b8577` | small round | none |
 
-Page treatment while the overlay is open: a fixed layer with `backdrop-filter: saturate(0.6) brightness(0.55)` plus a radial vignette to void at 70% opacity at the corners, plus static film grain (SVG `feTurbulence`, rendered once, low opacity). Never animate the grain.
+Page treatment while the overlay is open: a fixed layer covering the whole viewport (fixed and sticky page headers included, because the host sits above them) with `backdrop-filter: saturate(0.4) brightness(0.22)`, so the page is a dim shape in the dark. On top: a heavy radial vignette that starts at about 30% of the radius and reaches void at 92% opacity at the corners, plus static film grain (SVG `feTurbulence`, rendered once, low opacity). Never animate the grain. Page text must still be faintly readable in the middle, never pitch black.
 
 ## Eye anatomy (back to front)
 
 Draw in a local coordinate system where the eye is `2r` wide, centered at the origin.
 
-1. **Halo**: soft radial shadow, radius `1.25r`, void at 60% to transparent.
-2. **Sclera**: almond path from `(-r,0)` to `(r,0)`. Upper curve control points `(-0.35r,-0.70r)` and `(0.35r,-0.70r)`. Lower curve `(0.35r,0.55r)` and `(-0.35r,0.55r)`. Fine etched hairlines inside, stroke 0.5px, bone at 25%, following the curve of the lids.
-3. **Iris**: radius `0.40r`, radial or ringed striations by category, a darker limbal ring (stroke `0.04r`).
-4. **Pupil**: shape by category, base size 42% of the iris radius, one small specular highlight (bone, 70%).
-5. **Lids**: upper and lower lid are filled shapes in void with cross-hatched edges. They animate blink, open and close by changing one openness value in `[0, 1]`. Closed means a single curved seam line, nothing else.
+1. **Bloom and shadow**: a soft radial layer of radius `1.6r` behind the eye. A faint warm light (ivory, at most 18% opacity) at the middle fades to a void shadow at the rim, so the eye reads as lit in the dark. No blur filters, only gradients. Never a game-HUD glow.
+2. **Sclera**: almond path from `(-r,0)` to `(r,0)`. Default control points: upper `(-0.35r,-0.70r)` and `(0.35r,-0.70r)`, lower `(0.35r,0.55r)` and `(-0.35r,0.55r)`. Each eye varies these by up to about 15% (opening height, and how far the peak sits to one side), seeded by the tracker id. The fill is a soft radial gradient: warm ivory in the middle falling into shadow at the corners. No outline of any kind, only a hairline at bone 25%. Fine etched hairlines inside, stroke 0.5px, bone at 25%, following the lids. Eyes with `r >= 34 px` also get a few faint, thin red veins from the corners (stroke about 0.4px, `#9b3a30` at 35%), different for every eye.
+3. **Iris**: radius `0.40r`. A radial gradient from a lighter tone at the pupil to a darker tone at the rim, fine radial fibres of uneven length (seeded per eye), the category striation on top (spokes, rings or cross-hatch), and a darker limbal ring (stroke `0.05r`).
+4. **Pupil**: shape by category, base size 42% of the iris radius. A wet specular highlight: a small sharp bone dot (80%) and a softer, larger one beside it. The highlight is the light source and moves only about half as far as the iris, so the eye looks wet.
+5. **Lids**: soft dark rims around the opening, drawn as gradients that are darkest at the lash line and fade away outward (no hard black band). A crease line above the upper lid (bone at 14%). Eyes with `r >= 34 px` get a few fine lashes on the upper lid. Lids animate blink, open and close by changing one openness value in `[0, 1]`. Closed means a single curved seam line, nothing else.
+6. **Individuality**: every eye is rotated by its own tilt of -12 to 12 degrees, seeded by the tracker id. The same site always draws the same eyes.
 
-- Pupil travel is clamped to an ellipse inside the almond: at most `0.22r` horizontally and `0.12r` vertically from center.
+- Iris and pupil move together. Travel is clamped to an ellipse inside the almond: at most `0.32r` horizontally and `0.18r` vertically from center, measured along the eye's own (tilted) axes.
 - Radius from request count: `r = RMIN + (RMAX - RMIN) * ln(1 + n) / ln(1 + NCAP)` with `RMIN = 18`, `RMAX = 90`, `NCAP = 300`, `n` clamped to `NCAP`. Under tight viewports a single scale factor shrinks all eyes together, so order is preserved.
-- Eyes cluster toward the edges and gaps of the viewport and leave the center calmer. Each eye reserves a hover envelope of `1.12r` plus 6 px so nothing touches when one widens.
+- Eyes gather in groups along the edges, in the corners and in the gutters of the page's main content, with uneven spacing and a few loners. The middle of the viewport stays calm: an ellipse of about 30% of the width and 28% of the height around the center is avoided unless nothing else fits. Larger eyes sit at the heart of a group and smaller ones around them. Each eye reserves a hover envelope of `1.12r` plus 6 px so nothing touches when one widens. Nothing overlaps the counter bar.
 - The "others" eye (when more than 60 trackers) is drawn like any other eye in ash, with a faint second lid line to suggest many.
 
 ## Motion rules
 
 - **Opening**: the scene fades in over 900 ms. Each eye's lid parts over 1.2 to 2.4 s with a random start delay up to 2.5 s, ease-out. Biggest eyes tend to open last, so the crowd builds.
-- **Pupils**: follow the cursor with a per-frame lerp of about 0.12. With no cursor movement for 3 s, a slow idle drift on a smooth noise path.
+- **Pupils**: follow the cursor with a per-frame lerp. Each eye has its own lerp between 0.06 and 0.14 (seeded), so the crowd turns a beat apart instead of in unison. With no cursor movement for 3 s, a slow idle drift on a smooth noise path.
+- **Nearness**: when the cursor comes within `2r` of an eye, that eye's pupil constricts (down to 72% of its size at the eye's edge) and the eye widens up to 6%, both easing in smoothly with distance.
 - **Blink**: each eye blinks every 3 to 9 s, randomized per eye, 140 ms. Never synchronized. Occasionally (about 1 in 8) a slow double blink.
-- **Hover**: the eye widens 12% in 160 ms and the pupil dilates 15%. Focus via keyboard gets the same treatment plus a bone focus ring.
-- **Click**: the specimen label fades in beside the eye in 200 ms, anchored so it never leaves the viewport.
-- **Close**: lid squeezes shut in 400 ms, a faint wisp of dust drifts off the seam, then the eye settles to a closed seam line at 50% opacity. Close-all runs each eye 120 ms after the previous, then the room darkens a further step and the sound fades out over 1.5 s. The end state is calm, not triumphant.
+- **Hover**: the eye widens 12% in 160 ms. Keyboard focus gets the same widening, a 15% pupil dilation and a bone focus ring. With the pointer the constriction from nearness stays in charge, so the pupil never flickers between two states.
+- **Poke**: a click makes the eye flinch first, for about 250 ms: the lids squint fast to about 30% openness and recover, with a tiny shudder (at most 4% of `r`). The specimen label appears when the flinch ends. Reduced motion skips the flinch.
+- **Label**: after the poke the specimen label fades in beside the eye in 200 ms, anchored so it never leaves the viewport.
+- **Close**: the lids squeeze shut in 400 ms with an ease-in-out, the whole eye pressing in by up to 6% and a tiny shudder at the end, then a faint wisp of dust drifts off the seam and the eye settles to a closed seam line at 50% opacity. No overshoot, no spring. Close-all is a wave: the eyes shut in order of their distance from the counter bar (about 0.55 px per ms, at most 3.6 s in total, each eye with up to 60 ms of seeded jitter), so it ripples across the room. Then the room darkens a further step and the sound fades out over 1.5 s. The end state is calm, not triumphant.
 - **Reduced motion** (`prefers-reduced-motion: reduce`): no staggered opening (all open at once with a 200 ms fade), no idle drift, no blinking, no dust. Pupils follow the cursor directly without easing. State changes use simple 150 ms fades.
 - Only `transform`, `opacity` and lid-path updates animate. Nothing may cause layout.
 

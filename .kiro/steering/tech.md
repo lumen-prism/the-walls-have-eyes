@@ -25,7 +25,8 @@ src/
     aggregate.js            emptyTab, recordRequest, summarize, recordVisit
     describe.js             category -> plain words + color key, formatCounter
     layout.js               radiusFor, layoutEyes (seeded)
-    eye-math.js             pupilOffset, nextBlinkDelay, easing
+    eye-math.js             pupilOffset, nextBlinkDelay, easing, waveDelays
+    traits.js               eyeTraits: seeded tilt, almond shape, veins, fibres, lashes
     scene.js                buildScene (60-eye cap + "others" eye)
     blocking-rules.js       allocateRuleIds, buildRule
     prng.js                 seeded PRNG (mulberry32), hashString
