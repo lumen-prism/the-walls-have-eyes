@@ -24,13 +24,13 @@ export const OVERLAY_CSS = `
 .dim {
   position: absolute;
   inset: 0;
-  backdrop-filter: saturate(0.6) brightness(0.55);
-  -webkit-backdrop-filter: saturate(0.6) brightness(0.55);
+  backdrop-filter: saturate(0.4) brightness(0.22);
+  -webkit-backdrop-filter: saturate(0.4) brightness(0.22);
 }
 .vignette {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at center, rgba(7, 6, 10, 0) 45%, rgba(7, 6, 10, 0.7) 100%);
+  background: radial-gradient(ellipse at center, rgba(7, 6, 10, 0) 30%, rgba(7, 6, 10, 0.4) 62%, rgba(7, 6, 10, 0.92) 100%);
 }
 .deepen {
   position: absolute;

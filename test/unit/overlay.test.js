@@ -37,7 +37,7 @@ describe('opening', () => {
   it('puts all styles and nodes inside the shadow root and none in the page', async () => {
     await overlay.open();
     expect(page.document.querySelectorAll('style')).toHaveLength(0);
-    expect(query('style').textContent).toContain('backdrop-filter: saturate(0.6) brightness(0.55)');
+    expect(query('style').textContent).toContain('backdrop-filter: saturate(0.4) brightness(0.22)');
     expect(query('.dim')).toBeTruthy();
     expect(query('.vignette')).toBeTruthy();
     expect(query('.grain feTurbulence')).toBeTruthy();

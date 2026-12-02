@@ -175,8 +175,8 @@ Rules for the builder:
 ## Phase F. Polish pass (first real-browser run)
 
 - [ ] 32. Polish pass
-  - [ ] 32.1 Steering updated first (`.kiro/steering/design.md`).
-  - [ ] 32.2 A dark room: backdrop dim at brightness 0.22 and saturation 0.4, heavy vignette, full viewport.
+  - [x] 32.1 Steering updated first (`.kiro/steering/design.md`).
+  - [x] 32.2 A dark room: backdrop dim at brightness 0.22 and saturation 0.4, heavy vignette, full viewport.
   - [ ] 32.3 `core/traits.js` with property tests: tilt in [-12, 12], seeded and deterministic, shapes differ between ids.
   - [ ] 32.4 Eye rendering: no outline, gradients, veins, fibres, lashes, soft lids, bloom, tilt, per-eye shape.
   - [ ] 32.5 Pupils: iris and pupil travel 0.32r by 0.18r in the tilted frame, per-eye lag, nearness within 2r. Tests for the bounds.
