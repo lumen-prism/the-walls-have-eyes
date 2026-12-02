@@ -181,5 +181,5 @@ Rules for the builder:
   - [x] 32.4 Eye rendering: no outline, gradients, veins, fibres, lashes, soft lids, bloom, tilt, per-eye shape.
   - [x] 32.5 Pupils: iris and pupil travel 0.32r by 0.18r in the tilted frame, per-eye lag, nearness within 2r. Tests for the bounds.
   - [x] 32.6 Poke flinch before the label, squeeze on close, close-all wave (`waveDelays` with tests).
-  - [ ] 32.7 Clustered layout with a calm middle. Property tests keep P10 and P11 and add the calm-middle property.
+  - [x] 32.7 Clustered layout with a calm middle. Property tests keep P10 and P11 and add the calm-middle property.
   - [ ] 32.8 Before and after screenshots in `docs/screenshots/`.

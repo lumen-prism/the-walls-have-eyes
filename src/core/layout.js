@@ -38,16 +38,119 @@ function rectDistance(cx, cy, rect) {
   return Math.hypot(dx, dy);
 }
 
+/** Half-axes of the calm middle, as fractions of the viewport (an ellipse of 40% by 36%). */
+export const CALM_RX = 0.2;
+export const CALM_RY = 0.18;
+
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+
+/**
+ * Where the groups of eyes gather: along the edges (more often near corners), in the gutters
+ * beside the page's main content when there is room, never in the calm middle or on the bar.
+ * Each anchor has a weight (how many eyes it attracts) and a spread (how loose its group is).
+ * @returns {{x: number, y: number, weight: number, sigma: number}[]}
+ */
+function clusterAnchors(count, viewport, reserved, content, rand) {
+  const { width: w, height: h } = viewport;
+  const cx = w / 2;
+  const cy = h / 2;
+  const anchors = [];
+  const minGap = 0.16 * Math.min(w, h);
+  const calm = (x, y) => ((x - cx) / (CALM_RX * w)) ** 2 + ((y - cy) / (CALM_RY * h)) ** 2 < 1.2;
+  // Gutters: the free strips beside the content column. Only when the column leaves room on a side.
+  const gutters = [];
+  if (content && content.width > 0.2 * w && content.height > 0.2 * h) {
+    if (content.x > 120) gutters.push({ x: content.x / 2, side: 'left' });
+    if (w - (content.x + content.width) > 120) gutters.push({ x: (w + content.x + content.width) / 2, side: 'right' });
+  }
+  for (let k = 0; k < count; k += 1) {
+    let best = null;
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      let x;
+      let y;
+      if (gutters.length > 0 && rand() < 0.35) {
+        const g = gutters[Math.floor(rand() * gutters.length)];
+        x = g.x + (rand() - 0.5) * 60;
+        y = 0.1 * h + rand() * 0.8 * h;
+      } else {
+        const side = rand();
+        // Positions along an edge lean toward the corners.
+        const along = (span) => (rand() < 0.4 ? (rand() < 0.5 ? 0.05 + 0.1 * rand() : 0.95 - 0.1 * rand()) : rand()) * span;
+        const depth = (span) => (0.04 + 0.2 * rand() ** 1.6) * span;
+        if (side < 0.3) { x = along(w); y = depth(h); }
+        else if (side < 0.55) { x = along(w); y = h - depth(h); }
+        else if (side < 0.78) { x = depth(w); y = along(h); }
+        else { x = w - depth(w); y = along(h); }
+      }
+      x = clamp(x, EDGE_INSET, w - EDGE_INSET);
+      y = clamp(y, EDGE_INSET, h - EDGE_INSET);
+      if (calm(x, y)) continue;
+      if (reserved && rectDistance(x, y, reserved) < 30) continue;
+      const near = anchors.reduce((m, a) => Math.min(m, Math.hypot(a.x - x, a.y - y)), Infinity);
+      if (!best || near > best.near) best = { x, y, near };
+      if (near >= minGap) break;
+    }
+    if (!best) best = { x: EDGE_INSET + rand() * (w - 2 * EDGE_INSET), y: EDGE_INSET, near: 0 };
+    anchors.push({ x: best.x, y: best.y, weight: 0.15 + 2.5 * rand() ** 2, sigma: 35 + 80 * rand() });
+  }
+  return anchors;
+}
+
+/**
+ * A few quiet patches between the groups, so the groups read as groups: spots far from every
+ * anchor, outside the calm middle.
+ */
+function quietPatches(count, anchors, viewport, rand) {
+  const { width: w, height: h } = viewport;
+  const radius = 0.16 * Math.min(w, h);
+  const patches = [];
+  const calm = (x, y) => ((x - w / 2) / (CALM_RX * w)) ** 2 + ((y - h / 2) / (CALM_RY * h)) ** 2 < 1;
+  for (let k = 0; k < count; k += 1) {
+    let best = null;
+    for (let attempt = 0; attempt < 16; attempt += 1) {
+      const x = EDGE_INSET + rand() * (w - 2 * EDGE_INSET);
+      const y = EDGE_INSET + rand() * (h - 2 * EDGE_INSET);
+      if (calm(x, y)) continue;
+      const far = Math.min(
+        ...anchors.map((a) => Math.hypot(a.x - x, a.y - y)),
+        ...patches.map((p) => 1.5 * Math.hypot(p.x - x, p.y - y))
+      );
+      if (!best || far > best.far) best = { x, y, far };
+    }
+    if (best) patches.push({ x: best.x, y: best.y, radius });
+  }
+  return patches;
+}
+
+// Normal sample from two uniform ones (Box-Muller), so groups have a dense core and loose edges.
+function gaussian(rand) {
+  const u = Math.max(rand(), 1e-9);
+  const v = rand();
+  const m = Math.sqrt(-2 * Math.log(u));
+  return [m * Math.cos(2 * Math.PI * v), m * Math.sin(2 * Math.PI * v)];
+}
+
 /**
  * Tries to place every item at one scale.
  * @returns {Map<number, {cx: number, cy: number}> | null} Centers by item index, or null if one item did not fit.
  */
-function tryPlace(order, radii, box, viewport, reserved, rand) {
+function tryPlace(order, radii, box, viewport, reserved, content, rand) {
   const placed = [];
   const centers = new Map();
   const mx = viewport.width / 2;
   const my = viewport.height / 2;
-  const half = Math.hypot(mx, my);
+  const anchors = clusterAnchors(clamp(Math.round(order.length / 10), 3, 8), viewport, reserved, content, rand);
+  // Only with enough eyes to make groups worth separating.
+  const patches = order.length >= 14 ? quietPatches(clamp(Math.round(order.length / 12), 1, 5), anchors, viewport, rand) : [];
+  const totalWeight = anchors.reduce((sum, a) => sum + a.weight, 0);
+  const pickAnchor = () => {
+    let t = rand() * totalWeight;
+    for (const a of anchors) {
+      t -= a.weight;
+      if (t <= 0) return a;
+    }
+    return anchors[anchors.length - 1];
+  };
 
   const clearanceOf = (cx, cy, e) => {
     let clear = Infinity;
@@ -64,11 +167,18 @@ function tryPlace(order, radii, box, viewport, reserved, rand) {
     return clearanceOf(cx, cy, e);
   };
 
-  // Higher is better: far from the center (edges and corners), and snug against neighbours.
-  const score = (cx, cy, clear) => {
-    const farFromCenter = Math.hypot(cx - mx, cy - my) / half;
+  // Higher is better: near the group's anchor, snug against a neighbour, out of the calm middle.
+  const score = (cx, cy, clear, anchor) => {
+    const toAnchor = Math.hypot(cx - anchor.x, cy - anchor.y) / anchor.sigma;
     const snug = Number.isFinite(clear) ? 1 - Math.min(clear, 60) / 60 : 0;
-    return farFromCenter + 0.3 * snug;
+    const q = ((cx - mx) / (CALM_RX * viewport.width)) ** 2 + ((cy - my) / (CALM_RY * viewport.height)) ** 2;
+    const calmPenalty = q < 1 ? 4 * (1 - Math.sqrt(q)) + 1 : 0;
+    let quiet = 0;
+    for (const p of patches) {
+      const d = Math.hypot(cx - p.x, cy - p.y);
+      if (d < p.radius) quiet += 2.5 * (1 - d / p.radius);
+    }
+    return -toAnchor + 0.6 * snug - calmPenalty - quiet;
   };
 
   for (const index of order) {
@@ -78,18 +188,48 @@ function tryPlace(order, radii, box, viewport, reserved, rand) {
     const minY = box.top + e;
     const maxY = box.bottom - e;
     if (minX > maxX || minY > maxY) return null;
+    // A few loners drift away from every group.
+    const loner = rand() < 0.1;
+    let anchor = pickAnchor();
+    if (loner) {
+      // A loner sits on its own, somewhere outside the calm middle.
+      for (let tries = 0; tries < 12; tries += 1) {
+        const x = minX + rand() * (maxX - minX);
+        const y = minY + rand() * (maxY - minY);
+        const q = ((x - mx) / (CALM_RX * viewport.width)) ** 2 + ((y - my) / (CALM_RY * viewport.height)) ** 2;
+        anchor = { x, y, sigma: 70 };
+        if (q >= 1) break;
+      }
+    }
 
     let best = null;
     let bestScore = -Infinity;
     for (let k = 0; k < CANDIDATES; k += 1) {
-      const cx = minX + rand() * (maxX - minX);
-      const cy = minY + rand() * (maxY - minY);
+      const [gx, gy] = gaussian(rand);
+      // Bigger eyes need a looser group around them, so the spread grows with the footprint.
+      const cx = clamp(anchor.x + gx * (anchor.sigma + e), minX, maxX);
+      const cy = clamp(anchor.y + gy * (anchor.sigma + e), minY, maxY);
       const clear = valid(cx, cy, e);
       if (clear === -Infinity) continue;
-      const s = score(cx, cy, clear);
-      if (s > bestScore) {
-        bestScore = s;
+      const sc = score(cx, cy, clear, anchor);
+      if (sc > bestScore) {
+        bestScore = sc;
         best = { cx, cy };
+      }
+    }
+
+    if (!best) {
+      // The group is full around this anchor: look over the whole box, still preferring the anchor.
+      for (let k = 0; k < CANDIDATES; k += 1) {
+        const cx = minX + rand() * (maxX - minX);
+        const cy = minY + rand() * (maxY - minY);
+        const clear = valid(cx, cy, e);
+        if (clear === -Infinity) continue;
+        const sc = score(cx, cy, clear, anchor);
+        if (sc > bestScore) {
+          bestScore = sc;
+          best = { cx, cy };
+        }
       }
     }
 
@@ -100,9 +240,9 @@ function tryPlace(order, radii, box, viewport, reserved, rand) {
         for (let cx = minX; cx <= maxX + EPS; cx += step) {
           const clear = valid(cx, cy, e);
           if (clear === -Infinity) continue;
-          const s = score(cx, cy, clear);
-          if (s > bestScore) {
-            bestScore = s;
+          const sc = score(cx, cy, clear, anchor);
+          if (sc > bestScore) {
+            bestScore = sc;
             best = { cx, cy };
           }
         }
@@ -134,18 +274,23 @@ function initialScale(base, box, reserved) {
 
 /**
  * Places eyes so that no footprint circle overlaps another, all lie inside the
- * viewport (inset by 8 px) and none touches the reserved rectangle. Larger eyes
- * are placed first and prefer the edges. When the eyes do not fit, one global
+ * viewport (inset by 8 px) and none touches the reserved rectangle. Eyes gather in
+ * seeded groups along the edges, in the corners and beside the page content, with uneven
+ * spacing and a few loners; the middle of the viewport stays calm. Larger eyes
+ * are placed first, so they sit at the heart of a group. When the eyes do not fit, one global
  * scale shrinks them all together, so their order by size is preserved.
  * @param {{id: string, count: number}[]} items Eyes to place.
  * @param {{width: number, height: number}} viewport Viewport size in pixels.
  * @param {{x: number, y: number, width: number, height: number} | null} reserved Rectangle to keep clear (the counter bar).
  * @param {number} seed Seed for the placement choices.
+ * @param {{content?: {x: number, y: number, width: number, height: number} | null}} [options] `content` is the page's
+ *   main content rectangle in viewport pixels (optional). Some groups gather in the free strips beside it.
  * @returns {{eyes: {id: string, cx: number, cy: number, r: number}[], scale: number, dropped: number}}
  *   Eyes in input order. `dropped` counts items that could not be placed even at the
  *   smallest scale (only possible in an absurdly small free area); it is 0 otherwise.
  */
-export function layoutEyes(items, viewport, reserved, seed) {
+export function layoutEyes(items, viewport, reserved, seed, options = {}) {
+  const content = options && options.content ? options.content : null;
   if (!items || items.length === 0) return { eyes: [], scale: 1, dropped: 0 };
   const box = {
     left: EDGE_INSET,
@@ -161,7 +306,7 @@ export function layoutEyes(items, viewport, reserved, seed) {
   let scale = initialScale(base, box, reserved);
   for (let attempt = 0; attempt <= MAX_SHRINKS; attempt += 1) {
     const radii = base.map((r) => r * scale);
-    const centers = tryPlace(order, radii, box, viewport, reserved, mulberry32(seed));
+    const centers = tryPlace(order, radii, box, viewport, reserved, content, mulberry32(seed));
     if (centers) {
       const eyes = items.map((it, i) => ({ id: it.id, cx: centers.get(i).cx, cy: centers.get(i).cy, r: radii[i] }));
       return { eyes, scale, dropped: 0 };
@@ -174,10 +319,10 @@ export function layoutEyes(items, viewport, reserved, seed) {
   const kept = [];
   const rand = mulberry32(seed);
   for (const index of order) {
-    const centers = tryPlace([...kept, index], radii, box, viewport, reserved, mulberry32(seed));
+    const centers = tryPlace([...kept, index], radii, box, viewport, reserved, content, mulberry32(seed));
     if (centers) kept.push(index);
   }
-  const centers = kept.length ? tryPlace(kept, radii, box, viewport, reserved, rand) : new Map();
+  const centers = kept.length ? tryPlace(kept, radii, box, viewport, reserved, content, rand) : new Map();
   const eyes = items
     .map((it, i) => (centers.has(i) ? { id: it.id, cx: centers.get(i).cx, cy: centers.get(i).cy, r: radii[i] } : null))
     .filter(Boolean);

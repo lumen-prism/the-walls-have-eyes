@@ -157,7 +157,20 @@ export function createOverlay({ document, window, chrome, random = Math.random, 
     const viewport = viewportSize();
     current.eyesSvg.setAttribute('viewBox', `0 0 ${viewport.width} ${viewport.height}`);
     const items = current.scene.eyes.map((e) => ({ id: e.id, count: e.count }));
-    return layoutEyes(items, viewport, current.bar.rect(viewport), hashString(current.scene.site || ''));
+    return layoutEyes(items, viewport, current.bar.rect(viewport), hashString(current.scene.site || ''), { content: contentRect(viewport) });
+  }
+
+  // The page's main content, as a rectangle in viewport pixels, so some groups of eyes can gather beside it.
+  // This only reads geometry; nothing about the page is changed or stored.
+  function contentRect(viewport) {
+    const node = document.querySelector('main, [role="main"], article');
+    if (!node || typeof node.getBoundingClientRect !== 'function') return null;
+    const r = node.getBoundingClientRect();
+    const x = Math.max(0, r.left);
+    const y = Math.max(0, r.top);
+    const width = Math.min(viewport.width, r.right) - x;
+    const height = Math.min(viewport.height, r.bottom) - y;
+    return width > 0 && height > 0 ? { x, y, width, height } : null;
   }
 
   function render(current, data) {

@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 import fc from 'fast-check';
-import { radiusFor, layoutEyes, placeLabel } from '../../src/core/layout.js';
+import { radiusFor, layoutEyes, placeLabel, CALM_RX, CALM_RY } from '../../src/core/layout.js';
 import { layoutProblems } from '../fixtures/layout-check.js';
 
 const RUNS = { numRuns: 200 };
@@ -130,5 +130,51 @@ describe('label placement properties', () => {
 
   it('is deterministic', () => {
     fc.assert(fc.property(placement, ({ vp, eye, size }) => JSON.stringify(placeLabel(eye, size, vp)) === JSON.stringify(placeLabel(eye, size, vp))), { numRuns: 100 });
+  });
+});
+
+describe('layout clustering properties', () => {
+  const content = (vp) =>
+    fc.record({
+      x: fc.integer({ min: 0, max: Math.floor(vp.width / 2) }),
+      y: fc.integer({ min: 0, max: Math.floor(vp.height / 3) }),
+      width: fc.integer({ min: 100, max: vp.width }),
+      height: fc.integer({ min: 100, max: vp.height })
+    });
+  const withContent = viewport.chain((vp) => fc.tuple(fc.constant(vp), reserved(vp), counts, fc.integer({ min: 0, max: 2 ** 31 }), content(vp)));
+
+  it('P10 and P11 still hold when the page content rectangle is known', () => {
+    fc.assert(
+      fc.property(withContent, ([vp, bar, cs, seed, rect]) => {
+        const problems = layoutProblems(layoutEyes(toItems(cs), vp, bar, seed, { content: rect }), vp, bar);
+        return problems.length === 0 || problems.every((p) => !/overlap|leaves|reserved/.test(p));
+      }),
+      RUNS
+    );
+  });
+
+  it('the same inputs always give the same layout, with or without content', () => {
+    fc.assert(
+      fc.property(withContent, ([vp, bar, cs, seed, rect]) => {
+        const a = JSON.stringify(layoutEyes(toItems(cs), vp, bar, seed, { content: rect }));
+        const b = JSON.stringify(layoutEyes(toItems(cs), vp, bar, seed, { content: rect }));
+        return a === b;
+      }),
+      RUNS
+    );
+  });
+
+  it('the calm middle stays mostly empty when there is plenty of room', () => {
+    const roomy = fc.record({ width: fc.integer({ min: 1100, max: 2560 }), height: fc.integer({ min: 700, max: 1440 }) });
+    fc.assert(
+      fc.property(roomy, fc.array(fc.integer({ min: 0, max: 40 }), { minLength: 20, maxLength: 61 }), fc.integer({ min: 0, max: 2 ** 31 }), (vp, cs, seed) => {
+        const bar = { x: vp.width / 2 - 280, y: vp.height - 48, width: 560, height: 40 };
+        const { eyes } = layoutEyes(toItems(cs), vp, bar, seed);
+        const inside = eyes.filter((e) => ((e.cx - vp.width / 2) / (CALM_RX * vp.width)) ** 2 + ((e.cy - vp.height / 2) / (CALM_RY * vp.height)) ** 2 < 1);
+        // A uniform scatter would put about 12.5% of the eyes there.
+        return inside.length <= Math.max(2, 0.25 * eyes.length);
+      }),
+      RUNS
+    );
   });
 });

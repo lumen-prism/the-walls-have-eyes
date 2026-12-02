@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { radiusFor, layoutEyes, footprint, placeLabel, RMIN, RMAX, NCAP } from '../../src/core/layout.js';
+import { radiusFor, layoutEyes, footprint, placeLabel, RMIN, RMAX, NCAP, CALM_RX, CALM_RY } from '../../src/core/layout.js';
 import { layoutProblems, barRect } from '../fixtures/layout-check.js';
 
 const items = (counts) => counts.map((count, i) => ({ id: `e${i}`, count }));
@@ -168,5 +168,55 @@ describe('placeLabel', () => {
   it('pins a card taller than the viewport to the top margin', () => {
     const p = placeLabel({ cx: 100, cy: 100, r: 20 }, { width: 300, height: 2000 }, { width: 800, height: 600 });
     expect(p.y).toBe(8);
+  });
+});
+
+describe('groups and a calm middle', () => {
+  const vp = { width: 1440, height: 900 };
+  const bar = barRect(vp, 600, 40);
+  const counts = Array.from({ length: 61 }, (_, i) => Math.floor(1 + 60 * ((i * 37) % 61) ** 3 / 61 ** 3));
+  const seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const inCalm = (e) => ((e.cx - vp.width / 2) / (CALM_RX * vp.width)) ** 2 + ((e.cy - vp.height / 2) / (CALM_RY * vp.height)) ** 2 < 1;
+
+  it('keeps the middle calm: a small share of 61 eyes sits in the central ellipse', () => {
+    const shares = seeds.map((seed) => {
+      const { eyes } = layoutEyes(items(counts), vp, bar, seed);
+      return eyes.filter(inCalm).length / eyes.length;
+    });
+    expect(Math.max(...shares)).toBeLessThan(0.25);
+    expect(shares.reduce((a, b) => a + b, 0) / shares.length).toBeLessThan(0.15);
+  });
+
+  it('is not a uniform grid: the number of neighbours within 160 px varies a lot from eye to eye', () => {
+    for (const seed of seeds) {
+      const { eyes } = layoutEyes(items(counts), vp, bar, seed);
+      const near = eyes.map((a) => eyes.filter((b) => b !== a && Math.hypot(a.cx - b.cx, a.cy - b.cy) < 160).length);
+      const mean = near.reduce((a, b) => a + b, 0) / near.length;
+      const sd = Math.sqrt(near.reduce((a, b) => a + (b - mean) ** 2, 0) / near.length);
+      expect(sd / mean).toBeGreaterThan(0.25);
+    }
+  });
+
+  it('leaves some eyes on their own, away from any group', () => {
+    const { eyes } = layoutEyes(items(counts), vp, bar, 3);
+    const lonely = eyes.filter((a) => !eyes.some((b) => b !== a && Math.hypot(a.cx - b.cx, a.cy - b.cy) < footprint(a.r) + footprint(b.r) + 40));
+    expect(lonely.length).toBeGreaterThan(0);
+  });
+
+  it('puts different seeds in different arrangements and the same seed in the same one', () => {
+    const a = layoutEyes(items(counts), vp, bar, 1);
+    expect(layoutEyes(items(counts), vp, bar, 1)).toEqual(a);
+    expect(layoutEyes(items(counts), vp, bar, 2).eyes.map((e) => e.cx)).not.toEqual(a.eyes.map((e) => e.cx));
+  });
+
+  it('accepts the page content rectangle, keeps every rule, and tolerates nonsense', () => {
+    const content = { x: 300, y: 0, width: 840, height: 900 };
+    const result = layoutEyes(items(counts), vp, bar, 4, { content });
+    expect(layoutProblems(result, vp, bar)).toEqual([]);
+    expect(result.eyes).toHaveLength(61);
+    for (const bad of [null, undefined, { x: 0, y: 0, width: 0, height: 0 }, { x: NaN, y: NaN, width: NaN, height: NaN }]) {
+      const r = layoutEyes(items(counts), vp, bar, 4, { content: bad });
+      expect(layoutProblems(r, vp, bar)).toEqual([]);
+    }
   });
 });

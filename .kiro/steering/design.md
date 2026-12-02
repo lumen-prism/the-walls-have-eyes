@@ -44,7 +44,7 @@ Draw in a local coordinate system where the eye is `2r` wide, centered at the or
 
 - Iris and pupil move together. Travel is clamped to an ellipse inside the almond: at most `0.32r` horizontally and `0.18r` vertically from center, measured along the eye's own (tilted) axes.
 - Radius from request count: `r = RMIN + (RMAX - RMIN) * ln(1 + n) / ln(1 + NCAP)` with `RMIN = 18`, `RMAX = 90`, `NCAP = 300`, `n` clamped to `NCAP`. Under tight viewports a single scale factor shrinks all eyes together, so order is preserved.
-- Eyes gather in groups along the edges, in the corners and in the gutters of the page's main content, with uneven spacing and a few loners. The middle of the viewport stays calm: an ellipse of about 30% of the width and 28% of the height around the center is avoided unless nothing else fits. Larger eyes sit at the heart of a group and smaller ones around them. Each eye reserves a hover envelope of `1.12r` plus 6 px so nothing touches when one widens. Nothing overlaps the counter bar.
+- Eyes gather in groups along the edges, in the corners and in the gutters of the page's main content, with uneven spacing and a few loners. The middle of the viewport stays calm: an ellipse of about 40% of the width and 36% of the height around the center is avoided unless nothing else fits. Larger eyes sit at the heart of a group and smaller ones around them. Each eye reserves a hover envelope of `1.12r` plus 6 px so nothing touches when one widens. Nothing overlaps the counter bar.
 - The "others" eye (when more than 60 trackers) is drawn like any other eye in ash, with a faint second lid line to suggest many.
 
 ## Motion rules
