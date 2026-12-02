@@ -22,8 +22,8 @@ export const CATEGORIES = Object.freeze({
     striation: 'rings'
   }),
   replay: Object.freeze({
-    label: 'session replay',
-    plain: 'records where you click and scroll',
+    label: 'session recording',
+    plain: 'records where you move, click and type, like a replay of your visit',
     iris: '#7a5cc2',
     pupil: 'slit',
     striation: 'hatch'
@@ -56,7 +56,7 @@ export function categoryInfo(category) {
 /**
  * The plain-words sentence for a category.
  * @param {string} category One of the five category names.
- * @returns {string} For example "records where you click and scroll".
+ * @returns {string} For example "records where you move, click and type, like a replay of your visit".
  */
 export function plainWords(category) {
   return categoryInfo(category).plain;

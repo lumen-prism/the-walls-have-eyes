@@ -26,7 +26,7 @@ Terms follow `.kiro/steering/product.md`: a **tracker** is one dataset-listed th
 2. THE aggregate for a tab SHALL NOT depend on the order in which requests arrive.
 3. THE total of per-tracker request counts SHALL equal the number of matched third-party requests recorded.
 4. THE system SHALL list trackers sorted by request count descending, ties broken by domain name ascending.
-5. THE system SHALL map each category to one plain-words sentence from this table: advertising "builds an advertising profile of you"; analytics "counts and studies visitors to this site"; replay "records where you click and scroll"; social "connects this page to a social network"; other "its purpose is not listed".
+5. THE system SHALL map each category to one plain-words sentence from this table (the internal id `replay` is kept, its visible label is "session recording"): advertising "builds an advertising profile of you"; analytics "counts and studies visitors to this site"; replay "records where you move, click and type, like a replay of your visit"; social "connects this page to a social network"; other "its purpose is not listed".
 6. THE system SHALL format the counter as `N eyes on this page · M companies` and use the singular forms, "some closed", "all closed" and "nothing found" variants defined in `.kiro/steering/design.md`.
 
 ## R3. Open the overlay

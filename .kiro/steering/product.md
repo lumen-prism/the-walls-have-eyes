@@ -17,7 +17,7 @@ Kiroween 2026 entry, category "Costume Contest": a haunting but polished interfa
 ## What it does
 
 1. The user clicks the toolbar icon on any page. The page dims into a vignette and one eye opens per third-party tracker that has contacted this tab.
-2. Eye size reflects request count. Iris color and pupil shape reflect the kind of tracker: advertising, analytics, session replay or fingerprinting, social, other.
+2. Eye size reflects request count. Iris color and pupil shape reflect the kind of tracker: advertising, analytics, session recording (including fingerprinting), social, other. The internal id of the session category stays `replay`.
 3. Pupils follow the cursor. Eyes blink at random, out of sync. Hovering an eye makes it widen.
 4. Clicking an eye opens a "specimen label": company, domains, what it does in plain words, requests on this page, and other sites where the same company watched the user (kept locally).
 5. "Close this eye" blocks that tracker domain from then on. "Close them all" shuts every eye in turn and the room goes dark and quiet.
@@ -35,7 +35,7 @@ Kiroween 2026 entry, category "Costume Contest": a haunting but polished interfa
 ## Tone
 
 - Quiet, literate, a little sad. The voice of a museum label, not a horror game.
-- Plain words: "records where you click and scroll", never "behavioral telemetry".
+- Plain words: "records where you move, click and type, like a replay of your visit", never "behavioral telemetry".
 - Honest and exact. Counts are real counts. Never exaggerate danger, never shame the user, never claim a tracker is malicious. The dataset says what a tracker does, not what it intends.
 - When the dataset does not say what a tracker does, say so: "Its purpose is not listed."
 - Eerie but beautiful: dreamcore, gothic etching. No jump scares, no gore, no pumpkins, bats, cartoon ghosts or blood.

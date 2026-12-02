@@ -25,7 +25,7 @@ Iris by category (color is never the only signal, see pupil shapes):
 |---|---|---|---|
 | advertising | rust `#b3402f` | round | radial spokes |
 | analytics | tarnished gold `#c9a14a` | round | concentric rings |
-| session replay / fingerprinting | violet `#7a5cc2` | vertical slit | fine cross-hatch |
+| session recording / fingerprinting (id `replay`, shown to people as "session recording") | violet `#7a5cc2` | vertical slit | fine cross-hatch |
 | social | verdigris `#3f8f8a` | horizontal oval | radial spokes, sparse |
 | other | ash `#8b8577` | small round | none |
 

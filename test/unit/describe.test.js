@@ -22,9 +22,15 @@ describe('CATEGORIES', () => {
   it('uses the plain-words sentences from R2.5', () => {
     expect(plainWords('advertising')).toBe('builds an advertising profile of you');
     expect(plainWords('analytics')).toBe('counts and studies visitors to this site');
-    expect(plainWords('replay')).toBe('records where you click and scroll');
+    expect(plainWords('replay')).toBe('records where you move, click and type, like a replay of your visit');
     expect(plainWords('social')).toBe('connects this page to a social network');
     expect(plainWords('other')).toBe('its purpose is not listed');
+  });
+
+  it('shows the replay category as "session recording" and keeps the internal id', () => {
+    expect(Object.keys(CATEGORIES)).toContain('replay');
+    expect(CATEGORIES.replay.label).toBe('session recording');
+    expect(categoryLabel('replay')).toBe('session recording');
   });
 
   it('uses the iris colors and pupil shapes of the visual steering', () => {
@@ -94,7 +100,7 @@ describe('eyeAriaLabel', () => {
 
   it('uses the singular and mentions a closed eye', () => {
     expect(eyeAriaLabel({ displayName: 'Hotjar', category: 'replay', count: 1, closed: true })).toBe(
-      'Hotjar, session replay, 1 request, closed. Press Enter for details.'
+      'Hotjar, session recording, 1 request, closed. Press Enter for details.'
     );
   });
 });
