@@ -13,6 +13,7 @@
     "build": "node scripts/build.mjs",
     "build:data": "node scripts/build-trackers.mjs",
     "icons": "node scripts/make-icons.mjs",
+    "check:size": "node scripts/check-size.mjs",
     "lint:manifest": "node scripts/lint-manifest.mjs",
     "package": "node scripts/package.mjs"
   },

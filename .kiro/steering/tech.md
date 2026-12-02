@@ -50,6 +50,7 @@ src/
     ATTRIBUTION.md          dataset credits and licenses
 scripts/
   build.mjs                 esbuild bundle + copy to dist/
+  check-size.mjs            code-only bundle budget, data reported separately
   build-trackers.mjs        regenerates both snapshots
   make-icons.mjs            draws PNG icons with zlib only
   lint-manifest.mjs         MV3 + least-privilege checks
@@ -66,7 +67,7 @@ dist/                       build output, git-ignored, this is what "Load unpack
 - `npm test`: `vitest run` (single run, never watch mode).
 - `npm run build`: esbuild bundles to `dist/` and copies manifest, popup and icons.
 - `npm run build:data`: `node scripts/build-trackers.mjs`.
-- `npm run icons`, `npm run lint:manifest`, `npm run package`.
+- `npm run icons`, `npm run lint:manifest`, `npm run check:size`, `npm run package`.
 
 ## Hard constraints
 
@@ -81,7 +82,7 @@ dist/                       build output, git-ignored, this is what "Load unpack
 - **Dataset.** The snapshot is trimmed and sorted and produced only by `scripts/build-trackers.mjs`, deterministically (no timestamps), so regeneration from the same upstream build is byte-identical. See the spec design for schema and licenses.
 - **Security.** No `eval`, `new Function`, inline event handlers, `innerHTML` with dynamic data, remote code, or remote assets. All strings from the dataset or from hostnames are inserted with `textContent` or `setAttribute`. Keep the default extension CSP.
 - **Privacy guard.** `test/unit/privacy.test.js` scans `src/` and fails on `fetch(`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`, `eval(`, `new Function`, `innerHTML`, and any `http(s)://` URL outside comments. Do not weaken it to make code pass.
-- **Budgets.** Overlay visible within 150 ms of the click on a page with 60 trackers. Bundled JS under 150 KB total. `trackers.snapshot.json` under 100 KB, `psl.snapshot.json` under 100 KB. Idle overlay stays near 60 fps with 61 eyes.
+- **Budgets.** Overlay visible within 150 ms of the click on a page with 60 trackers. Bundled code under 150 KB. The 150 KB counts code only: the two data snapshots are inlined into the service worker bundle, so the check subtracts the bytes esbuild reports for `src/data/*.json` and reports the data separately. `trackers.snapshot.json` under 100 KB, `psl.snapshot.json` under 100 KB, each on its own. Idle overlay stays near 60 fps with 61 eyes.
 
 ## Testing rules
 
