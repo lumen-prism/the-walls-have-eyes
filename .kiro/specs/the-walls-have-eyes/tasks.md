@@ -63,8 +63,8 @@ Rules for the builder:
   - [x] 10.2 Property test P14.
   - _Requirements: R3.7, R5.6_ _Properties: P14_
 
-- [ ] 11. `core/eye-math.js`
-  - [ ] 11.1 `pupilOffset`, `nextBlinkDelay`, `easeOutCubic`, `lerp`. Unit tests with fixed vectors. Property tests P15, P16.
+- [x] 11. `core/eye-math.js`
+  - [x] 11.1 `pupilOffset`, `nextBlinkDelay`, `easeOutCubic`, `lerp`. Unit tests with fixed vectors. Property tests P15, P16.
   - _Requirements: R4.1, R4.2_ _Properties: P15, P16_
 
 - [ ] 12. `core/blocking-rules.js`
