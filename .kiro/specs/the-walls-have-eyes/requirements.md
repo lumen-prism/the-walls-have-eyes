@@ -136,7 +136,7 @@ Terms follow `.kiro/steering/product.md`: a **tracker** is one dataset-listed th
 1. THE `src/core` modules SHALL have unit tests and property-based tests (fast-check) covering the properties listed in `design.md`.
 2. WHEN `npm test` runs, all tests SHALL pass without network access.
 3. THE `npm run build` command SHALL produce a `dist/` folder that loads in Chrome via "Load unpacked" with no manifest errors.
-4. THE total bundled JavaScript SHALL be under 150 KB, and each data snapshot under 100 KB.
+4. THE total bundled JavaScript SHALL be under 150 KB, and each data snapshot under 100 KB. The two snapshots are inlined into the service worker bundle so no file has to be fetched at run time; their bytes are counted against their own 100 KB budgets and not against the 150 KB of code.
 5. THE repository SHALL include a README with install steps, permission justifications, privacy statement, attribution, and a "what this is not" note; `docs/QA.md` with a manual checklist; `docs/DEMO.md` with the demo video script; and `docs/KIRO_USAGE.md` describing how specs, steering, hooks and property-based tests were used.
 6. EVERY file in the repository SHALL be written in English.
 7. THE overlay SHALL meet the accessibility rules in `.kiro/steering/design.md` (focusable eyes with labels, live counter, keyboard-only operation, contrast).

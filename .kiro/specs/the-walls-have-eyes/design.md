@@ -64,6 +64,10 @@ The service worker owns every `chrome.*` privilege and all persistent state. The
 
 `popup.html` and `options.html` load one `popup.js`. Popup mode (`?mode=popup` from `popup.html`) lists the active tab's companies and closed trackers. Options mode adds the sound toggle, "Forget everything we remember", the privacy and breakage notes, and the dataset credit.
 
+### 2.5 Data loading and bundle budget
+
+The service worker imports both snapshots as JSON modules and esbuild inlines them into `background/service-worker.js`. The extension cannot read its own files without `fetch(`, which the privacy guard forbids, so inlining is the only way to load them. The budget check (task 26.2) therefore measures bundled code as the total size of `dist/**/*.js` minus the bytes esbuild reports for `src/data/*.json`, and checks each snapshot against its own 100 KB limit.
+
 ## 3. Key algorithms
 
 ### 3.1 Classifying a request (service worker)
