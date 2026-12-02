@@ -263,7 +263,8 @@ export function createEyeView(doc, eye, placement, index, options = {}) {
         if (lashes) lashes.setAttribute('d', g.lashes);
         if (extra) extra.setAttribute('d', g.extra);
         const visible = o > 0.001;
-        halo.setAttribute('opacity', visible ? '1' : '0');
+        // The bloom fades with the lids, so a blinking eye leaves no pale disc behind.
+        halo.setAttribute('opacity', f(Math.min(1, o * 4)));
         sclera.setAttribute('fill-opacity', visible ? '0.9' : '0');
       });
       write('look', `translate(${f(s.lookX)} ${f(s.lookY)})`, (v) => look.setAttribute('transform', v));

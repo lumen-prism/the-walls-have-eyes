@@ -232,9 +232,21 @@ describe('position and style', () => {
     label.open(viewFor(eye(), 300, 200, 10), { alsoSeen: {} });
     const node = label.element();
     expect(node.style.maxWidth).toBe('304px');
-    expect(node.style.maxHeight).toBe('224px');
+    // 240 px of viewport, less 60 px kept for the counter bar, less the 16 px margin.
+    expect(node.style.maxHeight).toBe('164px');
     const m = /translate\((-?\d+)px, (-?\d+)px\)/.exec(node.style.transform);
     expect(Number(m[1]) + 304).toBeLessThanOrEqual(320 - 8 + 16);
+  });
+
+  it('keeps a tall label above the strip of the counter bar', () => {
+    const vp = { width: 1440, height: 900 };
+    const label = makeLabel(async () => true, vp);
+    label.open(viewFor(eye(), 300, 800, 40), { alsoSeen: {} });
+    const node = label.element();
+    const max = Number.parseInt(node.style.maxHeight, 10);
+    const y = Number(/translate\((-?\d+)px, (-?\d+)px\)/.exec(node.style.transform)[2]);
+    expect(max).toBeLessThanOrEqual(900 - 60 - 16);
+    expect(y + Math.min(max, 260)).toBeLessThanOrEqual(900 - 60);
   });
 
   it('tilts by at most 0.6 degrees, the same way every time for the same eye', () => {

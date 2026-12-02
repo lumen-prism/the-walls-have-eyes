@@ -25,6 +25,9 @@ export function formatAlsoSeen(sites, limit = 5) {
   return `Also watching you at: ${shown.join(', ')}${more > 0 ? `, +${more} more` : ''}`;
 }
 
+/** Height at the bottom of the viewport that labels leave to the counter bar, in px. */
+const BAR_CLEARANCE = 60;
+
 /**
  * Creates the label controller.
  * @param {object} options
@@ -113,11 +116,13 @@ export function createLabel({ doc, layer, viewport, reduced, onCloseEye }) {
     const rect = shown.node.getBoundingClientRect();
     const size = { width: rect.width > 0 ? rect.width : maxWidth, height: rect.height > 0 ? rect.height : FALLBACK_HEIGHT };
     const s = shown.view.state;
-    const p = placeLabel({ cx: s.cx, cy: s.cy, r: s.r }, size, vp);
+    // The label stays above the strip where the counter bar sits.
+    const free = { width: vp.width, height: Math.max(120, vp.height - BAR_CLEARANCE) };
+    const p = placeLabel({ cx: s.cx, cy: s.cy, r: s.r }, size, free);
     // A tiny, fixed tilt per company, never more than 0.6 degrees.
     const tilt = ((hashString(shown.eye.id) % 13) - 6) * 0.1;
     shown.node.style.maxWidth = `${maxWidth}px`;
-    shown.node.style.maxHeight = `${Math.max(120, vp.height - 16)}px`;
+    shown.node.style.maxHeight = `${Math.max(120, free.height - 16)}px`;
     shown.node.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) rotate(${tilt.toFixed(1)}deg)`;
   }
 

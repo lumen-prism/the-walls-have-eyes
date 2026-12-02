@@ -121,6 +121,16 @@ describe('openness', () => {
     expect(q(v.node, '.sclera').getAttribute('fill-opacity')).toBe('0');
   });
 
+  it('fades the bloom with the lids, so a blinking eye leaves no pale disc', () => {
+    const v = createEyeView(doc, eye(), place, 0);
+    v.set({ openness: 0.1 });
+    v.flush();
+    expect(Number(q(v.node, '.halo').getAttribute('opacity'))).toBeCloseTo(0.4, 5);
+    v.set({ openness: 0.5 });
+    v.flush();
+    expect(q(v.node, '.halo').getAttribute('opacity')).toBe('1');
+  });
+
   it('follows a single openness value, updating the lid paths', () => {
     const v = createEyeView(doc, eye(), place, 0);
     v.set({ openness: 0.5 });
