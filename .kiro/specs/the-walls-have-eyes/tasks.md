@@ -83,8 +83,8 @@ Rules for the builder:
   - [ ] 14.2 Manual check (note results in the commit message): load the build, browse a news site, inspect `chrome.storage.session` in the service worker console. Also answer the open question in design section 9: does `onBeforeRequest` fire for DNR-blocked requests? Record the answer in `docs/QA.md` and adapt R1.8 handling if needed.
   - _Requirements: R1.1 to R1.8_
 
-- [ ] 15. Blocking
-  - [ ] 15.1 `background/blocking.js` (`block`, `unblock`, `listBlocked`, `reconcile`) with tests against the fake DNR: success path, rejection leaves storage unchanged, reconcile adds missing rules and removes orphans, repeat block is idempotent.
+- [x] 15. Blocking
+  - [x] 15.1 `background/blocking.js` (`block`, `unblock`, `listBlocked`, `reconcile`) with tests against the fake DNR: success path, rejection leaves storage unchanged, reconcile adds missing rules and removes orphans, repeat block is idempotent.
   - _Requirements: R6.1, R6.2, R6.4 to R6.7_
 
 - [ ] 16. History and messages
