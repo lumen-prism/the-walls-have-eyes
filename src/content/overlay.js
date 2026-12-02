@@ -10,7 +10,8 @@ import { createBar } from './bar.js';
 import { createEyeLayer } from './eyes.js';
 import { buildScene } from '../core/scene.js';
 import { layoutEyes } from '../core/layout.js';
-import { hashString } from '../core/prng.js';
+import { createMotion } from './motion.js';
+import { hashString, mulberry32 } from '../core/prng.js';
 
 const HOST_TAG = 'whe-overlay';
 const HOST_STYLE = [
@@ -28,9 +29,10 @@ const HOST_STYLE = [
  * @param {Document} deps.document
  * @param {Window} deps.window
  * @param {typeof chrome} deps.chrome
+ * @param {() => number} [deps.random] Source of randomness for motion timing (default Math.random). Layout never uses it.
  * @returns {{toggle: Function, open: Function, close: Function, isOpen: Function, debug: object}}
  */
-export function createOverlay({ document, window, chrome }) {
+export function createOverlay({ document, window, chrome, random = Math.random }) {
   let session = null;
 
   const reducedMotion = () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -139,7 +141,40 @@ export function createOverlay({ document, window, chrome }) {
     // In the unlikely case that an eye did not fit at all, it is left out rather than drawn on top of another.
     const placed = new Set(current.layout.eyes.map((e) => e.id));
     current.shown = current.scene.eyes.filter((e) => placed.has(e.id));
-    current.views = current.layer.render(current.shown, current.layout.eyes);
+    // Eyes start with shut lids; the motion loop parts them one by one.
+    current.views = current.layer.render(current.shown, current.layout.eyes, { startClosed: true });
+    startMotion(current);
+  }
+
+  function startMotion(current) {
+    const reduced = reducedMotion();
+    const motion = createMotion({
+      views: current.views,
+      requestFrame: (cb) => window.requestAnimationFrame(cb),
+      cancelFrame: (id) => window.cancelAnimationFrame(id),
+      rand: mulberry32(Math.floor(random() * 2 ** 32)),
+      reducedMotion: reduced
+    });
+    current.motion = motion;
+    motion.start();
+    if (document.hidden) motion.pause();
+
+    const onPointerMove = (event) => motion.setPointer(event.clientX, event.clientY);
+    window.addEventListener('pointermove', onPointerMove, { passive: true, capture: true });
+    current.disposers.push(() => window.removeEventListener('pointermove', onPointerMove, { capture: true }));
+
+    // No frames are drawn while the page is hidden.
+    const onVisibility = () => (document.hidden ? motion.pause() : motion.resume());
+    document.addEventListener('visibilitychange', onVisibility);
+    current.disposers.push(() => document.removeEventListener('visibilitychange', onVisibility));
+
+    for (const view of current.views) {
+      view.node.addEventListener('pointerenter', () => motion.setHover(view, true));
+      view.node.addEventListener('pointerleave', () => motion.setHover(view, false));
+      view.node.addEventListener('focus', () => motion.setFocus(view, true));
+      view.node.addEventListener('blur', () => motion.setFocus(view, false));
+    }
+    current.disposers.push(() => motion.stop());
   }
 
   function relayout(current) {
@@ -170,7 +205,8 @@ export function createOverlay({ document, window, chrome }) {
       get host() { return session && session.host; },
       get layout() { return session && session.layout; },
       get scene() { return session && session.scene; },
-      get views() { return session && session.views; }
+      get views() { return session && session.views; },
+      get motion() { return session && session.motion; }
     }
   };
 }

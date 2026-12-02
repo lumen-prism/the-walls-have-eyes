@@ -37,7 +37,8 @@ export const TIMING = Object.freeze({
   maxStepMs: 100
 });
 
-const round4 = (v) => Math.round(v * 2000) / 2000;
+// Truncating toward zero (not rounding) keeps a quantized pupil position inside its ellipse.
+const quantize = (v) => Math.trunc(v * 2000) / 2000 + 0;
 
 /**
  * Creates the motion controller.
@@ -237,8 +238,8 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
         openness: a.o,
         scale: 1 + TIMING.hoverScale * easeOutCubic(h),
         dilate: 1 + TIMING.hoverDilate * h,
-        lookX: round4(a.lookX),
-        lookY: round4(a.lookY),
+        lookX: quantize(a.lookX),
+        lookY: quantize(a.lookY),
         fade: a.fade,
         dust
       });

@@ -247,3 +247,199 @@ describe('pausing', () => {
     expect(frames.pending()).toBe(0);
   });
 });
+
+const inEllipse = (v) => (v.state.lookX / 0.22) ** 2 + (v.state.lookY / 0.12) ** 2 <= 1 + 1e-9;
+
+describe('pupil tracking', () => {
+  it('keeps every pupil inside its ellipse for synthetic pointer events', () => {
+    const { views, motion } = setup(20, { rand: mulberry32(5) });
+    motion.start();
+    const pointerRand = mulberry32(99);
+    frames.advance(2500);
+    frames.advance(20000, (i) => {
+      // A new pointer position every few frames, some very far away and some on top of an eye.
+      if (i % 3 === 0) {
+        const far = pointerRand() < 0.2;
+        const x = far ? (pointerRand() - 0.5) * 1e6 : pointerRand() * 1500;
+        const y = far ? (pointerRand() - 0.5) * 1e6 : pointerRand() * 900;
+        motion.setPointer(x, y);
+      }
+      for (const v of views) expect(inEllipse(v)).toBe(true);
+    });
+  });
+
+  it('moves toward the cursor by about 12% per frame, and settles at the clamp', () => {
+    const { views, motion } = setup(1, { rand: () => 0 });
+    motion.start();
+    frames.advance(3000);
+    motion.setPointer(100000, views[0].state.cy);
+    const before = views[0].state.lookX;
+    frames.step();
+    const afterOne = views[0].state.lookX;
+    expect(afterOne - before).toBeCloseTo((0.22 - before) * 0.12, 2);
+    frames.advance(1500);
+    expect(views[0].state.lookX).toBeCloseTo(0.22, 2);
+    expect(views[0].state.lookY).toBeCloseTo(0, 2);
+  });
+
+  it('keeps the same speed at a different frame rate', () => {
+    const lookAfter = (frameMs) => {
+      const f = createFakeFrames(frameMs);
+      const layer = createEyeLayer({ doc, svgRoot: doc.createElementNS(svgNamespace(doc), 'svg') });
+      const eye = { id: 'a', displayName: 'A', category: 'social', count: 1, closed: false };
+      const views = layer.render([eye], [{ cx: 100, cy: 100, r: 50 }]);
+      const m = createMotion({ views, requestFrame: f.requestFrame, cancelFrame: f.cancelFrame, rand: () => 0, reducedMotion: false });
+      m.start();
+      m.setPointer(100000, 100);
+      f.advance(200);
+      return views[0].state.lookX;
+    };
+    expect(lookAfter(1000 / 60)).toBeGreaterThan(0.1);
+    expect(Math.abs(lookAfter(1000 / 60) - lookAfter(1000 / 30))).toBeLessThan(0.01);
+  });
+
+  it('looks straight ahead until the cursor moves, then drifts slowly after 3 s of stillness', () => {
+    const { views, motion } = setup(3, { rand: mulberry32(8) });
+    motion.start();
+    frames.advance(2900);
+    expect(views.every((v) => v.state.lookX === 0 && v.state.lookY === 0)).toBe(true);
+    frames.advance(5000);
+    expect(views.some((v) => v.state.lookX !== 0)).toBe(true);
+    // The eyes do not drift in unison.
+    expect(new Set(views.map((v) => v.state.lookX)).size).toBe(3);
+    for (const v of views) expect(inEllipse(v)).toBe(true);
+  });
+
+  it('follows the cursor while it moves and starts to drift 3 s after it stops', () => {
+    const { views, motion } = setup(1, { rand: () => 0 });
+    motion.start();
+    frames.advance(3000);
+    motion.setPointer(100000, views[0].state.cy);
+    frames.advance(2900);
+    expect(views[0].state.lookX).toBeCloseTo(0.22, 2);
+    frames.advance(3000);
+    expect(views[0].state.lookX).toBeLessThan(0.2);
+  });
+
+  it('keeps a closed eye looking straight ahead', () => {
+    const { views, motion } = setup(2, { closed: [0], rand: () => 0.5 });
+    motion.start();
+    motion.setPointer(100000, 100000);
+    frames.advance(6000);
+    expect(views[0].state.lookX).toBe(0);
+    expect(views[1].state.lookX).not.toBe(0);
+  });
+});
+
+describe('pupil quantization', () => {
+  it('never pushes a pupil outside its ellipse (counterexample from the overlay wiring test)', () => {
+    // A pupil resting at the clamp: rounding to the nearest step could overshoot it, truncation cannot.
+    const { views, motion } = setup(1, { rand: () => 0 });
+    motion.start();
+    frames.advance(3000);
+    motion.setPointer(1400, 20);
+    frames.advance(3000, () => expect(inEllipse(views[0])).toBe(true));
+  });
+});
+
+describe('hover and focus', () => {
+  it('widens the eye by 12% and the pupil by 15% in 160 ms, and eases back', () => {
+    const { views, motion } = setup(1, { rand: () => 0 });
+    motion.start();
+    frames.advance(3000);
+    motion.setHover(views[0], true);
+    frames.advance(80);
+    expect(views[0].state.scale).toBeGreaterThan(1.05);
+    expect(views[0].state.scale).toBeLessThan(1.12);
+    frames.advance(100);
+    expect(views[0].state.scale).toBeCloseTo(1.12, 5);
+    expect(views[0].state.dilate).toBeCloseTo(1.15, 5);
+    motion.setHover(views[0], false);
+    frames.advance(200);
+    expect(views[0].state.scale).toBe(1);
+    expect(views[0].state.dilate).toBe(1);
+  });
+
+  it('treats keyboard focus the same as hover, and keeps both until both are gone', () => {
+    const { views, motion } = setup(1, { rand: () => 0 });
+    motion.start();
+    frames.advance(3000);
+    motion.setFocus(views[0], true);
+    motion.setHover(views[0], true);
+    frames.advance(200);
+    expect(views[0].state.scale).toBeCloseTo(1.12, 5);
+    motion.setHover(views[0], false);
+    frames.advance(200);
+    expect(views[0].state.scale).toBeCloseTo(1.12, 5);
+    motion.setFocus(views[0], false);
+    frames.advance(200);
+    expect(views[0].state.scale).toBe(1);
+  });
+
+  it('does not widen a closed eye', () => {
+    const { views, motion } = setup(1, { closed: [0] });
+    motion.start();
+    motion.setHover(views[0], true);
+    frames.advance(300);
+    expect(views[0].state.scale).toBe(1);
+  });
+
+  it('ignores unknown views', () => {
+    const { motion } = setup(1);
+    motion.start();
+    expect(() => { motion.setHover({}, true); motion.setFocus({}, true); motion.closeEye({}); }).not.toThrow();
+  });
+});
+
+describe('reduced motion', () => {
+  it('opens every eye at once, with no stagger', () => {
+    const { views, motion } = setup(30, { reduced: true });
+    motion.start();
+    expect(views.every((v) => v.state.openness === 1)).toBe(true);
+    expect(motion.debug.anims.every((a) => a.mode === 'open')).toBe(true);
+  });
+
+  it('never blinks', () => {
+    const { views, motion } = setup(10, { reduced: true, rand: () => 0.3 });
+    motion.start();
+    let min = 1;
+    frames.advance(120000, () => { for (const v of views) min = Math.min(min, v.state.openness); });
+    expect(min).toBe(1);
+    expect(motion.debug.blinkLog).toEqual([]);
+  });
+
+  it('does not drift when the cursor is still', () => {
+    const { views, motion } = setup(5, { reduced: true });
+    motion.start();
+    frames.advance(30000);
+    expect(views.every((v) => v.state.lookX === 0 && v.state.lookY === 0)).toBe(true);
+  });
+
+  it('moves pupils directly to the cursor without easing', () => {
+    const { views, motion } = setup(1, { reduced: true });
+    motion.start();
+    motion.setPointer(100000, views[0].state.cy);
+    frames.step();
+    expect(views[0].state.lookX).toBeCloseTo(0.22, 3);
+  });
+
+  it('closes with a short fade and no dust', () => {
+    const { views, motion } = setup(1, { reduced: true });
+    motion.start();
+    motion.closeEye(views[0]);
+    let sawDust = false;
+    frames.advance(150 + 20);
+    expect(views[0].state.openness).toBe(0);
+    frames.advance(1800, () => { if (views[0].state.dust >= 0) sawDust = true; });
+    expect(sawDust).toBe(false);
+    expect(views[0].state.fade).toBe(1);
+  });
+
+  it('uses a 150 ms fade for state changes such as hover', () => {
+    const { views, motion } = setup(1, { reduced: true });
+    motion.start();
+    motion.setHover(views[0], true);
+    frames.advance(160);
+    expect(views[0].state.scale).toBeCloseTo(1.12, 5);
+  });
+});

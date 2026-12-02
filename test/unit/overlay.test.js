@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createOverlay, start } from '../../src/content/overlay.js';
 import { createPage, createOverlayChrome, emptyData, tick, makeTabData } from '../fixtures/dom.js';
 import { layoutProblems } from '../fixtures/layout-check.js';
+import { createFakeFrames } from '../fixtures/frames.js';
 
 let page;
 let chrome;
@@ -13,6 +14,8 @@ beforeEach(() => {
   chrome = createOverlayChrome({ getTabData: emptyData });
   overlay = createOverlay({ document: page.document, window: page.window, chrome });
 });
+
+afterEach(() => overlay.close());
 
 describe('opening', () => {
   it('adds exactly one host element to the document element', async () => {
@@ -267,5 +270,106 @@ describe('rendering the scene', () => {
     await open(makeTabData(5));
     overlay.close();
     expect(() => page.window.dispatchEvent(new page.window.Event('resize'))).not.toThrow();
+  });
+});
+
+describe('motion wiring', () => {
+  let frames;
+  const setup = async ({ reduced = false, n = 6, random = () => 0.5 } = {}) => {
+    frames = createFakeFrames();
+    page.window.requestAnimationFrame = frames.requestFrame;
+    page.window.cancelAnimationFrame = frames.cancelFrame;
+    Object.defineProperty(page.window, 'innerWidth', { value: 1440, configurable: true });
+    Object.defineProperty(page.window, 'innerHeight', { value: 900, configurable: true });
+    if (reduced) page.window.matchMedia = (q) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} });
+    chrome = createOverlayChrome({ getTabData: makeTabData(n) });
+    overlay = createOverlay({ document: page.document, window: page.window, chrome, random });
+    await overlay.open();
+  };
+  const eyes = () => [...overlay.debug.shadow.querySelectorAll('g.eye')];
+
+  it('starts one animation loop whose eyes open one after another', async () => {
+    await setup({ n: 12 });
+    expect(overlay.debug.motion.isRunning()).toBe(true);
+    // The overlay's own fade-in frame, plus the single motion frame.
+    expect(frames.pending()).toBeLessThanOrEqual(2);
+    expect(overlay.debug.views.every((v) => v.state.openness === 0)).toBe(true);
+    frames.advance(600);
+    const open = overlay.debug.views.filter((v) => v.state.openness > 0.01).length;
+    expect(open).toBeGreaterThan(0);
+    expect(open).toBeLessThan(12);
+    frames.advance(6000);
+    expect(overlay.debug.motion.debug.anims.every((a) => a.mode === 'open')).toBe(true);
+  });
+
+  it('moves the pupils with the pointer, inside their ellipse', async () => {
+    await setup({ n: 4 });
+    frames.advance(6000);
+    page.window.dispatchEvent(new page.window.Event('pointermove'));
+    const move = new page.window.MouseEvent('pointermove', { clientX: 1400, clientY: 20 });
+    page.window.dispatchEvent(move);
+    frames.advance(1500);
+    for (const v of overlay.debug.views) {
+      expect((v.state.lookX / 0.22) ** 2 + (v.state.lookY / 0.12) ** 2).toBeLessThanOrEqual(1 + 1e-9);
+    }
+    expect(overlay.debug.views.some((v) => v.state.lookX !== 0)).toBe(true);
+  });
+
+  it('widens an eye on hover and on focus', async () => {
+    await setup({ n: 3 });
+    frames.advance(6000);
+    const [first, second] = eyes();
+    first.dispatchEvent(new page.window.Event('pointerenter'));
+    frames.advance(300);
+    expect(first.getAttribute('transform')).not.toBe(overlay.debug.views[0].node.getAttribute('data-none'));
+    expect(overlay.debug.views[0].state.scale).toBeCloseTo(1.12, 3);
+    first.dispatchEvent(new page.window.Event('pointerleave'));
+    second.dispatchEvent(new page.window.Event('focus'));
+    frames.advance(300);
+    expect(overlay.debug.views[0].state.scale).toBe(1);
+    expect(overlay.debug.views[1].state.scale).toBeCloseTo(1.12, 3);
+    second.dispatchEvent(new page.window.Event('blur'));
+    frames.advance(300);
+    expect(overlay.debug.views[1].state.scale).toBe(1);
+  });
+
+  it('pauses while the document is hidden and resumes when it is visible again', async () => {
+    await setup({ n: 3 });
+    frames.advance(500);
+    Object.defineProperty(page.document, 'hidden', { value: true, configurable: true });
+    page.document.dispatchEvent(new page.window.Event('visibilitychange'));
+    expect(overlay.debug.motion.isRunning()).toBe(false);
+    const before = overlay.debug.motion.debug.clock;
+    frames.advance(5000);
+    expect(overlay.debug.motion.debug.clock).toBe(before);
+    Object.defineProperty(page.document, 'hidden', { value: false, configurable: true });
+    page.document.dispatchEvent(new page.window.Event('visibilitychange'));
+    expect(overlay.debug.motion.isRunning()).toBe(true);
+  });
+
+  it('stays paused when opened in a hidden tab', async () => {
+    Object.defineProperty(page.document, 'hidden', { value: true, configurable: true });
+    await setup({ n: 3 });
+    expect(overlay.debug.motion.isRunning()).toBe(false);
+  });
+
+  it('stops the loop and removes the listeners when closed', async () => {
+    await setup({ n: 3 });
+    const motion = overlay.debug.motion;
+    overlay.close();
+    expect(motion.isRunning()).toBe(false);
+    frames.advance(1000);
+    expect(frames.pending()).toBe(0);
+  });
+
+  it('with reduced motion opens all eyes at once, never blinks and does not drift', async () => {
+    await setup({ n: 15, reduced: true });
+    expect(overlay.debug.views.every((v) => v.state.openness === 1)).toBe(true);
+    expect(overlay.debug.shadow.querySelector('.root').classList.contains('reduced')).toBe(true);
+    let min = 1;
+    frames.advance(60000, () => overlay.debug.views.forEach((v) => { min = Math.min(min, v.state.openness); }));
+    expect(min).toBe(1);
+    expect(overlay.debug.motion.debug.blinkLog).toEqual([]);
+    expect(overlay.debug.views.every((v) => v.state.lookX === 0 && v.state.lookY === 0)).toBe(true);
   });
 });
