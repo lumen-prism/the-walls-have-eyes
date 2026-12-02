@@ -47,6 +47,7 @@ await build({
 await cp(join(root, 'manifest.json'), join(dist, 'manifest.json'));
 await cp(join(root, 'src/popup/popup.html'), join(dist, 'popup/popup.html'));
 await cp(join(root, 'src/popup/options.html'), join(dist, 'popup/options.html'));
+await cp(join(root, 'src/popup/popup.css'), join(dist, 'popup/popup.css'));
 if (await exists(join(root, 'icons'))) {
   await cp(join(root, 'icons'), join(dist, 'icons'), { recursive: true });
 }
