@@ -40,3 +40,19 @@ the task that asked for it. Tick an item and note the result when you run it.
   Also check what happens when `openPopup()` is refused (the "!" badge path): the
   badge should show on the icon and the next click should open the popup.
   - Result: _not run_
+
+- [ ] **Task 19.3. Visual check against the design steering.** Build, load unpacked,
+  and open the overlay on pages with about 12, 37 and 61 trackers (a public test
+  page, or a local HTML file that loads many listed tracker domains). At a
+  1440 x 900 window, take a screenshot of each and save them as
+  `docs/screenshots/eyes-12.png`, `eyes-37.png` and `eyes-61.png`. Check:
+  - Palette, small caps counter, serif type, no emoji, no glow that looks like a game HUD.
+  - Iris colors and pupil shapes match the table in `.kiro/steering/design.md`
+    (rust spokes, gold rings, violet slit with cross-hatch, verdigris oval, ash small).
+  - The almond shape, halo, hairlines, limbal ring and the specular highlight read well
+    at both the smallest (18 px) and the largest (90 px) radius.
+  - Eyes cluster toward the edges and leave the center calmer; none touch the bar.
+  - The vignette, desaturation and film grain are present and the grain is static.
+  - The "others" eye (more than 60 trackers) shows a faint second lid line.
+  - Closed eyes are a thin seam at half opacity.
+  - Result: _not run_

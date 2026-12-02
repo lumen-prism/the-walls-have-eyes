@@ -51,3 +51,30 @@ export const emptyData = Object.freeze({
 
 /** Lets pending promise callbacks run. */
 export const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+import { buildIndex } from '../../src/core/match.js';
+import { emptyTab, recordRequest, summarize } from '../../src/core/aggregate.js';
+
+const CATEGORY_CYCLE = ['advertising', 'analytics', 'replay', 'social', 'other'];
+
+/**
+ * Builds a getTabData reply for `n` trackers, using the real index and summarize.
+ * Tracker i has domain t<i>.example, owner "Owner <i % owners>", and count n - i + 1 (so no ties at the top).
+ * @param {number} n Number of trackers.
+ * @param {{closed?: string[], owners?: number, site?: string, alsoSeen?: object, sound?: boolean}} [opts]
+ */
+export function makeTabData(n, opts = {}) {
+  const owners = Array.from({ length: opts.owners ?? 5 }, (_, i) => ({ name: `Owner ${i} Inc.`, displayName: `Owner ${i}` }));
+  const trackers = {};
+  for (let i = 0; i < n; i += 1) trackers[`t${i}.example`] = [i % owners.length, CATEGORY_CYCLE[i % 5], 0];
+  const index = buildIndex({ version: 1, owners, trackers });
+  let tab = emptyTab('www.page.test', opts.site ?? 'page.test');
+  for (let i = 0; i < n; i += 1) for (let k = 0; k < n - i + 1; k += 1) tab = recordRequest(tab, `t${i}.example`);
+  const summary = summarize(tab, index, opts.closed ?? []);
+  return {
+    ...summary,
+    blocked: [],
+    settings: { sound: Boolean(opts.sound) },
+    alsoSeen: opts.alsoSeen ?? {}
+  };
+}

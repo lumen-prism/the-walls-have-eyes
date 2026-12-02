@@ -7,6 +7,10 @@
 import { el, svg } from './dom.js';
 import { OVERLAY_CSS } from './overlay.css.js';
 import { createBar } from './bar.js';
+import { createEyeLayer } from './eyes.js';
+import { buildScene } from '../core/scene.js';
+import { layoutEyes } from '../core/layout.js';
+import { hashString } from '../core/prng.js';
 
 const HOST_TAG = 'whe-overlay';
 const HOST_STYLE = [
@@ -64,7 +68,7 @@ export function createOverlay({ document, window, chrome }) {
     shadow.append(style, root);
 
     const previousFocus = document.activeElement;
-    const current = { host, shadow, root, eyesSvg, bar, previousFocus, disposers: [], closed: false };
+    const current = { host, shadow, root, eyesSvg, bar, previousFocus, disposers: [], closed: false, layer: createEyeLayer({ doc: document, svgRoot: eyesSvg }), scene: null, layout: null };
     session = current;
 
     const onKeyDown = (event) => {
@@ -76,6 +80,19 @@ export function createOverlay({ document, window, chrome }) {
     };
     window.addEventListener('keydown', onKeyDown, true);
     current.disposers.push(() => window.removeEventListener('keydown', onKeyDown, true));
+
+    // Lay the eyes out again when the viewport changes (at most once per frame).
+    let resizePending = false;
+    const onResize = () => {
+      if (resizePending || current.closed) return;
+      resizePending = true;
+      window.requestAnimationFrame(() => {
+        resizePending = false;
+        if (!current.closed) relayout(current);
+      });
+    };
+    window.addEventListener('resize', onResize);
+    current.disposers.push(() => window.removeEventListener('resize', onResize));
 
     document.documentElement.append(host);
     // Let the browser paint the starting state, then fade the scene in.
@@ -91,15 +108,44 @@ export function createOverlay({ document, window, chrome }) {
       data = null;
     }
     if (current.closed) return;
-    render(current, data && typeof data === 'object' ? data : { eyeCount: 0, openCount: 0, companyCount: 0, trackers: [] });
+    render(current, data && typeof data === 'object' ? data : { site: '', eyeCount: 0, openCount: 0, companyCount: 0, trackers: [] });
+  }
+
+  function viewportSize() {
+    const el = document.documentElement;
+    return {
+      width: el.clientWidth || window.innerWidth || 0,
+      height: el.clientHeight || window.innerHeight || 0
+    };
+  }
+
+  // Runs the layout for the current scene and viewport. The same site always gives the same arrangement.
+  function computeLayout(current) {
+    const viewport = viewportSize();
+    current.eyesSvg.setAttribute('viewBox', `0 0 ${viewport.width} ${viewport.height}`);
+    const items = current.scene.eyes.map((e) => ({ id: e.id, count: e.count }));
+    return layoutEyes(items, viewport, current.bar.rect(viewport), hashString(current.scene.site || ''));
   }
 
   function render(current, data) {
     current.data = data;
-    current.bar.setSummary(data);
-    if (data.eyeCount === 0) {
+    current.scene = buildScene(data);
+    current.bar.setSummary(current.scene);
+    if (current.scene.eyeCount === 0) {
       current.root.append(el(document, 'div', { class: 'empty', 'aria-hidden': 'true' }, 'No known trackers contacted this page.'));
+      return;
     }
+    current.layout = computeLayout(current);
+    // In the unlikely case that an eye did not fit at all, it is left out rather than drawn on top of another.
+    const placed = new Set(current.layout.eyes.map((e) => e.id));
+    current.shown = current.scene.eyes.filter((e) => placed.has(e.id));
+    current.views = current.layer.render(current.shown, current.layout.eyes);
+  }
+
+  function relayout(current) {
+    if (!current.scene || current.scene.eyeCount === 0) return;
+    current.layout = computeLayout(current);
+    current.layer.relayout(current.layout.eyes);
   }
 
   function close() {
@@ -119,7 +165,13 @@ export function createOverlay({ document, window, chrome }) {
     toggle: () => (session ? close() : open()),
     isOpen: () => session !== null,
     // Test hook: the closed shadow root cannot be reached from outside, so tests read it here.
-    debug: { get shadow() { return session && session.shadow; }, get host() { return session && session.host; } }
+    debug: {
+      get shadow() { return session && session.shadow; },
+      get host() { return session && session.host; },
+      get layout() { return session && session.layout; },
+      get scene() { return session && session.scene; },
+      get views() { return session && session.views; }
+    }
   };
 }
 

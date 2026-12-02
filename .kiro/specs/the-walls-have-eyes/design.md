@@ -18,7 +18,7 @@ Implements `requirements.md`. Visual rules live in `.kiro/steering/design.md`, s
           ▼
  content/overlay.js (isolated world, closed Shadow DOM)
    runtime.sendMessage('getTabData') ◄── service worker answers from tab-store + blocked + settings + history
-   core/aggregate.summarize → core/scene.buildScene → core/layout.layoutEyes
+   the reply is already the core/aggregate.summarize result → core/scene.buildScene → core/layout.layoutEyes
    eyes.js (SVG + one rAF loop) · label.js · bar.js · audio.js
           │ 'block' / 'unblock' / 'setSetting' / 'openOptions' messages
           ▼
@@ -181,7 +181,7 @@ All messages are validated by shape in the receiver. A message from another send
 2. Service worker sends `toggle`. If there is no receiver, it runs `executeScript({ files: ['content/overlay.js'] })` and sends `toggle` again. If injection throws (chrome:// pages, Web Store, PDF viewer), it calls `action.setPopup({ tabId, popup: 'popup/popup.html?mode=popup&tabId=<id>' })` (the popup cannot tell which tab opened it, so the id is in the URL) then `action.openPopup()`. Chrome clears tab-scoped action state on navigation, so no cleanup code is needed (verified in task 17).
 3. Overlay opens, shows the dim layer immediately, sends `getTabData`.
 4. Service worker flushes the tab's cache, returns the data.
-5. Overlay runs `summarize`, `buildScene`, `layoutEyes`, builds SVG, starts the rAF loop. Eyes open staggered.
+5. Overlay runs `buildScene` and `layoutEyes` on the reply (the service worker already ran `summarize`), builds SVG, starts the rAF loop. Eyes open staggered.
 6. Clicking "Close this eye" sends `block`. On success the eye animates shut and the counter updates. On failure the eye stays open and the bar shows an error line.
 
 ## 7. Dataset choice and license

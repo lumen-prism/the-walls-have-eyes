@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createOverlay, start } from '../../src/content/overlay.js';
-import { createPage, createOverlayChrome, emptyData, tick } from '../fixtures/dom.js';
+import { createPage, createOverlayChrome, emptyData, tick, makeTabData } from '../fixtures/dom.js';
+import { layoutProblems } from '../fixtures/layout-check.js';
 
 let page;
 let chrome;
@@ -175,5 +176,96 @@ describe('start', () => {
     chrome.runtime.onMessage.emit({ type: 'toggle' }, { id: 'test-extension-id' });
     await tick();
     expect(page.document.querySelector('whe-overlay')).toBeNull();
+  });
+});
+
+describe('rendering the scene', () => {
+  const setViewport = (w, h) => {
+    Object.defineProperty(page.window, 'innerWidth', { value: w, configurable: true });
+    Object.defineProperty(page.window, 'innerHeight', { value: h, configurable: true });
+  };
+  const open = async (data, w = 1440, h = 900) => {
+    setViewport(w, h);
+    chrome = createOverlayChrome({ getTabData: data });
+    overlay = createOverlay({ document: page.document, window: page.window, chrome });
+    await overlay.open();
+  };
+  const transforms = () => [...overlay.debug.shadow.querySelectorAll('g.eye')].map((g) => g.getAttribute('transform'));
+
+  it('draws one eye per tracker with a name, and the true counter', async () => {
+    await open(makeTabData(12));
+    const eyes = overlay.debug.shadow.querySelectorAll('g.eye');
+    expect(eyes).toHaveLength(12);
+    expect(eyes[0].getAttribute('aria-label')).toMatch(/^Owner 0, advertising, 13 requests\. Press Enter for details\.$/);
+    expect(query('.counter').textContent).toBe('12 eyes on this page \u00b7 5 companies');
+    expect(query('.empty')).toBeNull();
+  });
+
+  it('draws 60 eyes plus an others eye for 100 trackers, and still counts 100', async () => {
+    await open(makeTabData(100));
+    expect(overlay.debug.shadow.querySelectorAll('g.eye')).toHaveLength(61);
+    expect(overlay.debug.shadow.querySelectorAll('g.eye[data-id="others"]')).toHaveLength(1);
+    expect(query('.counter').textContent).toBe('100 eyes on this page \u00b7 5 companies');
+  });
+
+  it('shows closed eyes as seams and counts them as closed', async () => {
+    await open(makeTabData(4, { closed: ['t0.example', 't1.example'] }));
+    expect(query('.counter').textContent).toBe('2 of 4 eyes open \u00b7 4 companies');
+    expect(overlay.debug.shadow.querySelectorAll('g.eye[data-closed="true"]')).toHaveLength(2);
+  });
+
+  it('lays eyes out inside the viewport, clear of the bar and of each other', async () => {
+    await open(makeTabData(37), 1440, 900);
+    const { layout } = overlay.debug;
+    const bar = overlay.debug.views && { x: (1440 - 560) / 2 - 8, y: 900 - 8 - 44 - 8, width: 576, height: 60 };
+    expect(layoutProblems(layout, { width: 1440, height: 900 }, bar)).toEqual([]);
+    expect(layout.eyes).toHaveLength(37);
+  });
+
+  it('gives the same arrangement for the same site, and a different one for another site', async () => {
+    await open(makeTabData(20, { site: 'one.test' }));
+    const first = transforms();
+    overlay.close();
+    await open(makeTabData(20, { site: 'one.test' }));
+    expect(transforms()).toEqual(first);
+    overlay.close();
+    await open(makeTabData(20, { site: 'two.test' }));
+    expect(transforms()).not.toEqual(first);
+  });
+
+  it('sets the svg view box to the viewport', async () => {
+    await open(makeTabData(3), 800, 600);
+    expect(query('.eyes').getAttribute('viewBox')).toBe('0 0 800 600');
+  });
+
+  it('lays the eyes out again on resize, deterministically', async () => {
+    await open(makeTabData(25), 1440, 900);
+    const before = transforms();
+    setViewport(700, 500);
+    page.window.dispatchEvent(new page.window.Event('resize'));
+    await new Promise((r) => page.window.requestAnimationFrame(() => r()));
+    const after = transforms();
+    expect(after).toHaveLength(25);
+    expect(after).not.toEqual(before);
+    expect(query('.eyes').getAttribute('viewBox')).toBe('0 0 700 500');
+    expect(layoutProblems(overlay.debug.layout, { width: 700, height: 500 }, { x: 70 - 8, y: 500 - 8 - 44 - 8, width: 576, height: 60 })).toEqual([]);
+    // Going back gives the first arrangement again.
+    setViewport(1440, 900);
+    page.window.dispatchEvent(new page.window.Event('resize'));
+    await new Promise((r) => page.window.requestAnimationFrame(() => r()));
+    expect(transforms()).toEqual(before);
+  });
+
+  it('does not touch the page when it has drawn many eyes, and removes everything on close', async () => {
+    const before = page.document.documentElement.outerHTML;
+    await open(makeTabData(61));
+    overlay.close();
+    expect(page.document.documentElement.outerHTML).toBe(before);
+  });
+
+  it('ignores resize events after closing', async () => {
+    await open(makeTabData(5));
+    overlay.close();
+    expect(() => page.window.dispatchEvent(new page.window.Event('resize'))).not.toThrow();
   });
 });

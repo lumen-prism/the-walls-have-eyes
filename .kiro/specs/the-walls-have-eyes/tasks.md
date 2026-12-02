@@ -105,7 +105,7 @@ Rules for the builder:
 
 - [ ] 19. Eye rendering
   - [x] 19.1 `content/eyes.js` static rendering: SVG anatomy layers for each category (iris color, striation, pupil shape), openness value drives the lids, accessible name and `role="button"`, `tabindex`. jsdom tests: one group per eye, correct category attributes, aria-label text, hostile strings stay text.
-  - [ ] 19.2 Wire `getTabData`, `summarize`, `buildScene`, `layoutEyes` (seeded with the site) and relayout on resize. Test with a fake `runtime.sendMessage`.
+  - [x] 19.2 Wire `getTabData`, `summarize`, `buildScene`, `layoutEyes` (seeded with the site) and relayout on resize. Test with a fake `runtime.sendMessage`.
   - [ ] 19.3 Manual check against `.kiro/steering/design.md`: take a screenshot at 1440 x 900 with 12, 37 and 61 eyes and add them to `docs/screenshots/`.
   - _Requirements: R3.3 to R3.7, R11.7_
 
