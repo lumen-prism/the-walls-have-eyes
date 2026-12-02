@@ -79,7 +79,7 @@ Rules for the builder:
   - _Requirements: R1.5, R1.7_
 
 - [ ] 14. Request classification
-  - [ ] 14.1 `background/service-worker.js` registers `webRequest.onBeforeRequest` synchronously, serializes per tab, applies design 3.1. Tests with the fake: main-frame reset, first-party ignored, unlisted host ignored, subdomain attributed to listed domain, request without prior state derives the top host from the tab URL, `tabId -1` ignored, blocked-tracker attempts still counted.
+  - [x] 14.1 `background/service-worker.js` registers `webRequest.onBeforeRequest` synchronously, serializes per tab, applies design 3.1. Tests with the fake: main-frame reset, first-party ignored, unlisted host ignored, subdomain attributed to listed domain, request without prior state derives the top host from the tab URL, `tabId -1` ignored, blocked-tracker attempts still counted.
   - [ ] 14.2 Manual check (note results in the commit message): load the build, browse a news site, inspect `chrome.storage.session` in the service worker console. Also answer the open question in design section 9: does `onBeforeRequest` fire for DNR-blocked requests? Record the answer in `docs/QA.md` and adapt R1.8 handling if needed.
   - _Requirements: R1.1 to R1.8_
 
