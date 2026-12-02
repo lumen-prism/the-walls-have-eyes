@@ -59,7 +59,7 @@ Rules for the builder:
   - _Requirements: R3.4, R3.5, R3.6_ _Properties: P10, P11, P12, P13_
 
 - [ ] 10. `core/scene.js`
-  - [ ] 10.1 `buildScene`. Unit tests: under, at and over 60 trackers; others eye members and count; closed state of the others eye; siblings list.
+  - [x] 10.1 `buildScene`. Unit tests: under, at and over 60 trackers; others eye members and count; closed state of the others eye; siblings list.
   - [ ] 10.2 Property test P14.
   - _Requirements: R3.7, R5.6_ _Properties: P14_
 
