@@ -34,7 +34,13 @@ export function createTabStore({ storage, delayMs = 250, onFlush }) {
     const entries = ids.filter((id) => cache.has(id)).map((id) => ({ tabId: id, tab: cache.get(id) }));
     if (entries.length === 0) return;
     await storage.set(Object.fromEntries(entries.map((e) => [KEY(e.tabId), e.tab])));
-    if (onFlush) await onFlush(entries);
+    if (onFlush) {
+      try {
+        await onFlush(entries);
+      } catch {
+        // The hook is best effort (history); a failure must not break counting.
+      }
+    }
   }
 
   /**

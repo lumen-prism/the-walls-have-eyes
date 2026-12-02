@@ -88,6 +88,14 @@ describe('createTabStore', () => {
     expect(onFlush).toHaveBeenCalledTimes(2);
   });
 
+  it('survives a failing onFlush hook', async () => {
+    const chrome = createFakeChrome();
+    const store = createTabStore({ storage: chrome.storage.session, onFlush: () => { throw new Error('boom'); } });
+    store.set(1, tabWith('a.com'));
+    await expect(store.flush()).resolves.toBeUndefined();
+    expect(chrome.storage.session.snapshot()['tab:1']).toBeDefined();
+  });
+
   it('deletes a tab from cache and storage, and a pending flush does not bring it back', async () => {
     const chrome = createFakeChrome();
     const store = createTabStore({ storage: chrome.storage.session });
