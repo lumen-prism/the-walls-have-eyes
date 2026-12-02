@@ -178,7 +178,7 @@ All messages are validated by shape in the receiver. A message from another send
 ## 6. Data flow: opening the overlay
 
 1. Click on the icon. `action.onClicked` fires (no `default_popup` is set).
-2. Service worker sends `toggle`. If there is no receiver, it runs `executeScript({ files: ['content/overlay.js'] })` and sends `toggle` again. If injection throws (chrome:// pages, Web Store, PDF viewer), it calls `action.setPopup({ tabId, popup: 'popup.html?mode=popup' })` then `action.openPopup()`. Chrome clears tab-scoped action state on navigation, so no cleanup code is needed (verified in task 17).
+2. Service worker sends `toggle`. If there is no receiver, it runs `executeScript({ files: ['content/overlay.js'] })` and sends `toggle` again. If injection throws (chrome:// pages, Web Store, PDF viewer), it calls `action.setPopup({ tabId, popup: 'popup/popup.html?mode=popup&tabId=<id>' })` (the popup cannot tell which tab opened it, so the id is in the URL) then `action.openPopup()`. Chrome clears tab-scoped action state on navigation, so no cleanup code is needed (verified in task 17).
 3. Overlay opens, shows the dim layer immediately, sends `getTabData`.
 4. Service worker flushes the tab's cache, returns the data.
 5. Overlay runs `summarize`, `buildScene`, `layoutEyes`, builds SVG, starts the rAF loop. Eyes open staggered.

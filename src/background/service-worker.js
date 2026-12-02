@@ -14,6 +14,7 @@ import { createTabStore } from './tab-store.js';
 import { createBlocking } from './blocking.js';
 import { createHistory } from './history.js';
 import { createMessageRouter } from './messages.js';
+import { createToolbarHandler } from './toolbar.js';
 
 /**
  * Parses a request URL.
@@ -117,6 +118,8 @@ export function createWorker({ chrome, trackerSnapshot: trackers, pslSnapshot: s
     router.handle(message, sender).then(sendResponse, () => sendResponse({ ok: false, error: 'failed' }));
     return true;
   });
+
+  chrome.action.onClicked.addListener(createToolbarHandler({ chrome }));
 
   // Make the dynamic rules match the blocked map after install, update and browser start.
   const reconcile = () => blocking.reconcile().catch(() => {});

@@ -93,7 +93,7 @@ Rules for the builder:
   - _Requirements: R5.2, R9.2 to R9.4, R9.7_
 
 - [ ] 17. Toolbar click and fallback
-  - [ ] 17.1 `action.onClicked` handler: send `toggle`, inject and retry on no receiver, on injection failure set the tab popup and call `openPopup`. Tests with the fake for all three paths.
+  - [x] 17.1 `action.onClicked` handler: send `toggle`, inject and retry on no receiver, on injection failure set the tab popup and call `openPopup`. Tests with the fake for all three paths.
   - [ ] 17.2 Manual check: on `chrome://extensions` the popup path works; after navigating away the tab popup is cleared (design 6, step 2). Note the result in `docs/QA.md`.
   - _Requirements: R3.1, R8.1_
 

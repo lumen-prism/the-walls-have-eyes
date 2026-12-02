@@ -28,3 +28,15 @@ the task that asked for it. Tick an item and note the result when you run it.
   the fallback in design section 9: remember closed trackers seen on this site in
   the history record and show them as closed.
   - Result: _not run_
+
+- [ ] **Task 17.2. Popup fallback on a page that cannot be injected.** Open
+  `chrome://extensions` and click the toolbar icon. Expect the dark popup to open at
+  once with "No known trackers contacted this page." (or the list, on a page that
+  has any). Then navigate the same tab to an ordinary page such as
+  `https://example.com` and click the icon again. Expect the overlay, not the popup:
+  this confirms Chrome clears the tab-scoped popup on navigation (design section 6,
+  step 2). If the popup still opens, add a `tabs.onUpdated`-free fix: clear it from
+  the click handler with `action.setPopup({ tabId, popup: '' })` before injecting.
+  Also check what happens when `openPopup()` is refused (the "!" badge path): the
+  badge should show on the icon and the next click should open the popup.
+  - Result: _not run_
