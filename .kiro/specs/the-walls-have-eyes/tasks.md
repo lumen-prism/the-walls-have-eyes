@@ -10,7 +10,7 @@ Rules for the builder:
 
 - [ ] 1. Scaffold the project
   - [x] 1.1 Create `package.json` (scripts `test`, `build`, `build:data`, `icons`, `lint:manifest`, `package`; dev dependencies esbuild, vitest, fast-check, jsdom; `"type": "module"`), `.gitignore` (`node_modules`, `dist`, `*.zip`), `LICENSE` (MIT, year 2026), `vitest.config.js`, and a placeholder test so `npm test` runs green.
-  - [ ] 1.2 Create `scripts/build.mjs` (esbuild: bundle `src/background/service-worker.js`, `src/content/overlay.js`, `src/popup/popup.js` to `dist/` as IIFE or ESM as needed; copy manifest, HTML, icons and data), and `manifest.json` (MV3, minimum Chrome 127, permissions exactly as in R9.5, `background.service_worker`, no `default_popup`, `options_page`, no static content scripts).
+  - [x] 1.2 Create `scripts/build.mjs` (esbuild: bundle `src/background/service-worker.js`, `src/content/overlay.js`, `src/popup/popup.js` to `dist/` as IIFE or ESM as needed; copy manifest, HTML, icons and data), and `manifest.json` (MV3, minimum Chrome 127, permissions exactly as in R9.5, `background.service_worker`, no `default_popup`, `options_page`, no static content scripts).
   - [ ] 1.3 `npm run build` produces a `dist/` that loads unpacked without manifest errors (manual check, noted in the commit message).
   - _Requirements: R9.5, R10.7, R11.1, R11.2, R11.3_
 
