@@ -32,9 +32,9 @@ Rules for the builder:
   - [x] 4.1 `mulberry32`, `hashString`. Unit tests with fixed expected values. Property: outputs in `[0, 1)`, same seed gives the same sequence, `hashString` is deterministic.
   - _Requirements: R3.6_
 
-- [ ] 5. `core/domain.js`
+- [x] 5. `core/domain.js`
   - [x] 5.1 `normalizeHost`, `buildPsl`, `etld1`, `isThirdParty`. Unit tests: `a.b.example.co.uk`, `example.com`, wildcard and exception rules (`*.ck`, `!www.ck`), IPv4, IPv6, `localhost`, trailing dot, uppercase, empty string.
-  - [ ] 5.2 Property tests P1, P2, P3 using generated labels and the fixture PSL.
+  - [x] 5.2 Property tests P1, P2, P3 using generated labels and the fixture PSL.
   - _Requirements: R1.1_ _Properties: P1, P2, P3_
 
 - [ ] 6. `core/match.js`

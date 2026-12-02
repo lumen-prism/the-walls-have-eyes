@@ -120,6 +120,13 @@ describe('isThirdParty', () => {
     expect(isThirdParty('example.com', '', psl)).toBe(false);
   });
 
+  it('counts a wildcard child as a different site (counterexample found by P3)', () => {
+    // *.kobe.jp makes "a.kobe.jp" a public suffix, so it is not a subdomain of the site "kobe.jp".
+    expect(isPublicSuffix('kobe.jp', psl)).toBe(false);
+    expect(isPublicSuffix('a.kobe.jp', psl)).toBe(true);
+    expect(isThirdParty('a.kobe.jp', 'kobe.jp', psl)).toBe(true);
+  });
+
   it('compares IP literals as whole sites', () => {
     expect(isThirdParty('10.0.0.1', '10.0.0.2', psl)).toBe(true);
     expect(isThirdParty('10.0.0.1', '10.0.0.1', psl)).toBe(false);
