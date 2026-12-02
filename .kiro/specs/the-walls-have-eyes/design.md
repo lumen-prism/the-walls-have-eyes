@@ -131,8 +131,11 @@ type TrackerSnapshot = {
 // src/data/psl.snapshot.json  (generated)
 type PslSnapshot = {
   version: 1;
-  source: { name: 'Public Suffix List'; url: string; license: 'MPL-2.0' };
-  rules: string[];                                                  // ICANN section, sorted, "*." and "!" forms kept
+  source: { name: 'Public Suffix List'; url: string; build: string; license: 'MPL-2.0' };
+  // ICANN section, punycode, grouped by last label. Each entry is the rule without that label:
+  // "co" under "uk" is co.uk, "*" under "ck" is *.ck, "!www" under "ck" is !www.ck.
+  // A bare TLD rule is omitted: it equals the default rule "*", so nothing is lost.
+  rules: { [tld: string]: string[] };
 };
 
 // chrome.storage.session
@@ -152,7 +155,7 @@ Precedence: replay, social, analytics, advertising, other. Measured on the v6 ex
 
 Replay means upstream "Session Replay", or fingerprinting score 3 with no advertising, analytics or "Ad ..." category. This is stricter than "score 2 or higher" because 532 of 1001 entries score 2 or 3, which would turn half the room violet.
 
-Snapshot size: about 50 KB for trackers and about 74 KB for the ICANN suffix rules before any compaction. Both fit the 100 KB budget.
+Snapshot size: about 85 KB for trackers (one tracker per line) and about 65 KB for the suffix rules. A flat list of suffix rules measured 126 KB, so the rules are grouped by last label and bare TLD rules are dropped (they equal the default rule). Both fit the 100 KB budget.
 
 ## 5. Message protocol
 
@@ -184,7 +187,7 @@ All messages are validated by shape in the receiver and rejected unless `sender.
 Why:
 - It maps domain to owning entity with a display name, which is exactly the "eye to company" step.
 - It carries categories and a fingerprinting score, which drive iris color and pupil shape.
-- It is maintained and public, with a stable URL (`https://staticcdn.duckduckgo.com/trackerblocking/v6/current/extension-tds.json`), and it is small enough to trim to about 50 KB.
+- It is maintained and public, with a stable URL (`https://staticcdn.duckduckgo.com/trackerblocking/v6/current/extension-tds.json`), and it is small enough to trim to under 100 KB.
 
 Alternatives considered:
 - Raw Tracker Radar domain files: richer but thousands of files and megabytes, too large to bundle.
@@ -233,7 +236,7 @@ Manual (`docs/QA.md`): real-browser checks for visuals, motion, sound, popup fal
 
 ## 9. Risks and open questions
 
-- **webRequest and DNR-blocked requests.** If Chrome does not fire `onBeforeRequest` for requests that a DNR rule blocks, closed eyes would vanish on reload. Fallback: remember closed trackers seen on this site in the history record and show them as closed. Task 8 checks real behavior.
+- **webRequest and DNR-blocked requests.** If Chrome does not fire `onBeforeRequest` for requests that a DNR rule blocks, closed eyes would vanish on reload. Fallback: remember closed trackers seen on this site in the history record and show them as closed. Task 14.2 checks real behavior.
 - **`action.openPopup()`** may refuse without a user gesture in some Chrome versions. Fallback: the tab-scoped popup is already set, so a second click opens it, and a badge text `!` tells the user.
 - **Closed Shadow DOM and `backdrop-filter`** support is good, but a page that sets `transform` on `html` can break `position: fixed`. The host is appended to `documentElement` to reduce this. Documented as a known limit.
 - **Blocking can break sites** (a closed CDN or login domain). Mitigated by `domainType: thirdParty`, no main-frame blocking, a plain warning, and the "Open again" control.
