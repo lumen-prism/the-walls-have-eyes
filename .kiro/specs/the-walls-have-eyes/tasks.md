@@ -164,7 +164,7 @@ Rules for the builder:
   - _Requirements: R9.5, R10.6, R11.5_
 
 - [ ] 30. Kiro usage and demo
-  - [ ] 30.1 Write `docs/KIRO_USAGE.md`: how steering, the spec, hooks, the custom agent and property-based tests were used, with real examples from the commit history (for instance a property failure that found a bug).
+  - [x] 30.1 Write `docs/KIRO_USAGE.md`: how steering, the spec, hooks, the custom agent and property-based tests were used, with real examples from the commit history (for instance a property failure that found a bug).
   - [ ] 30.2 Write `docs/DEMO.md`: a 2 to 3 minute video script covering the problem, opening the overlay on a real news site, hovering and clicking an eye, closing one, close-all, the popup fallback, the Kiro workflow, and the privacy promise.
   - _Requirements: R11.5_
 
