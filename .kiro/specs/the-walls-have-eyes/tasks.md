@@ -67,8 +67,8 @@ Rules for the builder:
   - [x] 11.1 `pupilOffset`, `nextBlinkDelay`, `easeOutCubic`, `lerp`. Unit tests with fixed vectors. Property tests P15, P16.
   - _Requirements: R4.1, R4.2_ _Properties: P15, P16_
 
-- [ ] 12. `core/blocking-rules.js`
-  - [ ] 12.1 `allocateRuleIds`, `buildRule`. Unit tests: new domains, existing domains keep ids, repeat call is a no-op, rule shape matches design 3.3 (third-party only, no `main_frame`). Property test P17.
+- [x] 12. `core/blocking-rules.js`
+  - [x] 12.1 `allocateRuleIds`, `buildRule`. Unit tests: new domains, existing domains keep ids, repeat call is a no-op, rule shape matches design 3.3 (third-party only, no `main_frame`). Property test P17.
   - _Requirements: R6.1, R6.2, R6.4_ _Properties: P17_
 
 ## Phase C. Background
