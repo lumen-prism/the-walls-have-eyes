@@ -22,7 +22,7 @@ Rules for the builder:
 - [ ] 3. Dataset build script
   - [x] 3.1 `scripts/build-trackers.mjs` with exported `transform(tds)` and `transformPsl(text)`, CLI flags `--tds` and `--psl`, default download of the two public sources, deterministic output (sorted keys, no timestamps).
   - [x] 3.2 Fixtures `test/fixtures/tds.mini.json` (about 20 trackers covering every category rule, multi-category entries, entries with no category, fingerprinting 0 to 3) and `test/fixtures/psl.mini.dat`. Unit tests: category precedence, replay rule (score 3 without ad or analytics), unknown category goes to other, owners indexed, output sorted, running `transform` twice gives identical bytes, no `Date` strings in output.
-  - [ ] 3.3 Run `npm run build:data` once with network access and commit `src/data/trackers.snapshot.json` and `src/data/psl.snapshot.json`. Add `test/unit/snapshots.test.js`: both parse, versions are 1, sizes are under 100 KB, every tracker owner index is valid, every category is one of the five, snapshot metadata names the license.
+  - [x] 3.3 Run `npm run build:data` once with network access and commit `src/data/trackers.snapshot.json` and `src/data/psl.snapshot.json`. Add `test/unit/snapshots.test.js`: both parse, versions are 1, sizes are under 100 KB, every tracker owner index is valid, every category is one of the five, snapshot metadata names the license.
   - [ ] 3.4 Write `src/data/ATTRIBUTION.md` (sources, URLs, licenses CC BY-NC-SA 4.0 and MPL-2.0, changes made, non-commercial note, no DuckDuckGo marks). A test asserts the file mentions "DuckDuckGo", "CC BY-NC-SA 4.0", "Public Suffix List" and "MPL-2.0".
   - _Requirements: R10.1 to R10.7_
 
