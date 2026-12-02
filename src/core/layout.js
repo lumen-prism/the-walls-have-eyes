@@ -35,7 +35,7 @@ export function footprint(r) {
 function rectDistance(cx, cy, rect) {
   const dx = Math.max(rect.x - cx, 0, cx - (rect.x + rect.width));
   const dy = Math.max(rect.y - cy, 0, cy - (rect.y + rect.height));
-  return Math.hypot(dx, dy);
+  return hyp(dx, dy);
 }
 
 /** Half-axes of the calm middle, as fractions of the viewport (an ellipse of 40% by 36%). */
@@ -43,6 +43,9 @@ export const CALM_RX = 0.2;
 export const CALM_RY = 0.18;
 
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+
+// Math.hypot is several times slower than this in V8 and the layout calls it in its hot loops.
+const hyp = (x, y) => Math.sqrt(x * x + y * y);
 
 /**
  * Where the groups of eyes gather: along the edges (more often near corners), in the gutters
@@ -86,7 +89,7 @@ function clusterAnchors(count, viewport, reserved, content, rand) {
       y = clamp(y, EDGE_INSET, h - EDGE_INSET);
       if (calm(x, y)) continue;
       if (reserved && rectDistance(x, y, reserved) < 30) continue;
-      const near = anchors.reduce((m, a) => Math.min(m, Math.hypot(a.x - x, a.y - y)), Infinity);
+      const near = anchors.reduce((m, a) => Math.min(m, hyp(a.x - x, a.y - y)), Infinity);
       if (!best || near > best.near) best = { x, y, near };
       if (near >= minGap) break;
     }
@@ -112,8 +115,8 @@ function quietPatches(count, anchors, viewport, rand) {
       const y = EDGE_INSET + rand() * (h - 2 * EDGE_INSET);
       if (calm(x, y)) continue;
       const far = Math.min(
-        ...anchors.map((a) => Math.hypot(a.x - x, a.y - y)),
-        ...patches.map((p) => 1.5 * Math.hypot(p.x - x, p.y - y))
+        ...anchors.map((a) => hyp(a.x - x, a.y - y)),
+        ...patches.map((p) => 1.5 * hyp(p.x - x, p.y - y))
       );
       if (!best || far > best.far) best = { x, y, far };
     }
@@ -153,10 +156,18 @@ function tryPlace(order, radii, box, viewport, reserved, content, rand) {
   };
 
   const clearanceOf = (cx, cy, e) => {
+    // Hot loop (the coarse grid scan calls it thousands of times): squared distances reject an
+    // overlap without a square root, and Math.sqrt is much cheaper than Math.hypot.
     let clear = Infinity;
-    for (const p of placed) {
-      const gap = Math.hypot(cx - p.cx, cy - p.cy) - (e + p.e);
-      if (gap < -EPS) return -Infinity;
+    for (let i = 0; i < placed.length; i += 1) {
+      const p = placed[i];
+      const dx = cx - p.cx;
+      const dy = cy - p.cy;
+      const reach = e + p.e;
+      const sum = dx * dx + dy * dy;
+      const limit = reach - EPS;
+      if (limit > 0 && sum < limit * limit) return -Infinity;
+      const gap = Math.sqrt(sum) - reach;
       if (gap < clear) clear = gap;
     }
     return clear;
@@ -169,13 +180,13 @@ function tryPlace(order, radii, box, viewport, reserved, content, rand) {
 
   // Higher is better: near the group's anchor, snug against a neighbour, out of the calm middle.
   const score = (cx, cy, clear, anchor) => {
-    const toAnchor = Math.hypot(cx - anchor.x, cy - anchor.y) / anchor.sigma;
+    const toAnchor = hyp(cx - anchor.x, cy - anchor.y) / anchor.sigma;
     const snug = Number.isFinite(clear) ? 1 - Math.min(clear, 60) / 60 : 0;
     const q = ((cx - mx) / (CALM_RX * viewport.width)) ** 2 + ((cy - my) / (CALM_RY * viewport.height)) ** 2;
     const calmPenalty = q < 1 ? 4 * (1 - Math.sqrt(q)) + 1 : 0;
     let quiet = 0;
     for (const p of patches) {
-      const d = Math.hypot(cx - p.x, cy - p.y);
+      const d = hyp(cx - p.x, cy - p.y);
       if (d < p.radius) quiet += 2.5 * (1 - d / p.radius);
     }
     return -toAnchor + 0.6 * snug - calmPenalty - quiet;

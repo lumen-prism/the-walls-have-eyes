@@ -70,3 +70,44 @@ the task that asked for it. Tick an item and note the result when you run it.
   - Also check: closing a tracker never blocks navigating to the tracker's own site
     (open `https://doubleclick.net/` directly: it must load).
   - Result: _not run_
+
+## Performance (task 26)
+
+Measured with `scripts/e2e-screenshot.py --trackers N --steps measure` (headless Chrome
+for Testing 147, 2 CPU cores, software rendering, no GPU, 1440 x 900, pointer sweeping
+across the page). The fixture page requests N tracker domains from the dataset and every
+name except 127.0.0.1 fails to resolve, so the counts are exact and nothing leaves the
+machine. Baseline: the same page without the overlay measured 60 fps, but the page is
+static, so that baseline only says the timer works.
+
+**Layout** (pure core, `layoutEyes`, 61 eyes, 1440 x 900, bar reserved): before the
+change the first call took up to 112 ms and the next calls 22 to 85 ms. The hot loop used
+`Math.hypot`, which is slow in V8. With `Math.sqrt` and a squared-distance overlap test:
+the next calls took 4 to 12 ms (a cold first call in a fresh process: 40 to 60 ms). The jsdom
+benchmark asserts a median under 50 ms and fewer than 40 SVG nodes per eye (24 to 27
+today).
+
+**Open time** (6 runs, 60 and 61 eyes). Time from the toolbar-click path (inject the
+script, send `toggle`) to the host element in the page: 17 to 47 ms. Time to the first
+frame after the host: 29, 54, 200, 225, 253 and 321 ms.
+- Result: the host and the dim layer are in the page well inside 150 ms. The first frame
+  is over 150 ms in 4 of 6 runs here, and the cost is software painting of the first
+  frame (see below), not JavaScript. Needs a check on real hardware (task 26.3).
+
+**Frame rate** (overlay open, pointer moving, 61 eyes): 5 to 9 fps. At 37 eyes 10 fps,
+at 12 eyes 15 to 18 fps.
+- Result: **not met in this environment** (budget: near 60 fps). A trace of 63 frames shows
+  7.3 s of raster work, 0.18 s of JavaScript and 0.3 s of paint recording, so the
+  frame time is Skia painting on the CPU, not our code.
+- What was tried, with 2 runs each (fps with 61 eyes; at 12 eyes in brackets):
+  full overlay 5 to 9 (15 to 18); without `backdrop-filter` 9 (39); without vignette 8 (19);
+  without grain 9 (11); without bloom, lid hatch, clip path or `non-scaling-stroke` one at a
+  time 5 to 9 (15 to 19); all of them removed together 12 (40); eyes hidden 60 (n/a).
+  Own compositor layers for the vignette and grain, or `will-change: transform` on the
+  pupils, changed nothing.
+- Reading: at few eyes the full-screen `backdrop-filter` is half of the frame, because
+  software compositing runs it again on every frame the eyes change. At 61 eyes the
+  raster of the eyes themselves dominates. Both are cheap on a GPU, but this was not
+  measured. `backdrop-filter` is required by the tech steering, so it was not removed.
+- Pending: run `scripts/e2e-screenshot.py --trackers 70 --steps measure` or the DevTools
+  Performance panel on a machine with a GPU and write the numbers here.
