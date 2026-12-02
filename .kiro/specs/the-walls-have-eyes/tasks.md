@@ -33,7 +33,7 @@ Rules for the builder:
   - _Requirements: R3.6_
 
 - [ ] 5. `core/domain.js`
-  - [ ] 5.1 `normalizeHost`, `buildPsl`, `etld1`, `isThirdParty`. Unit tests: `a.b.example.co.uk`, `example.com`, wildcard and exception rules (`*.ck`, `!www.ck`), IPv4, IPv6, `localhost`, trailing dot, uppercase, empty string.
+  - [x] 5.1 `normalizeHost`, `buildPsl`, `etld1`, `isThirdParty`. Unit tests: `a.b.example.co.uk`, `example.com`, wildcard and exception rules (`*.ck`, `!www.ck`), IPv4, IPv6, `localhost`, trailing dot, uppercase, empty string.
   - [ ] 5.2 Property tests P1, P2, P3 using generated labels and the fixture PSL.
   - _Requirements: R1.1_ _Properties: P1, P2, P3_
 
