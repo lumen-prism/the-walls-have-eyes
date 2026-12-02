@@ -163,12 +163,12 @@ Snapshot size: about 85 KB for trackers (one tracker per line) and about 65 KB f
 
 ## 5. Message protocol
 
-All messages are validated by shape in the receiver and rejected unless `sender.id === chrome.runtime.id`.
+All messages are validated by shape in the receiver. A message from another sender (`sender.id !== chrome.runtime.id`) gets no reply and no effect. A malformed message from the extension gets `{ ok: false, error: 'invalid-message' }`. `block` only accepts domains that are in the dataset.
 
 | Message | From | Reply |
 |---|---|---|
 | `{ type: 'toggle' }` | service worker to overlay | none |
-| `{ type: 'getTabData', tabId? }` | overlay or popup | `{ site, trackers: [{domain, owner, category, count, closed}], settings, alsoSeen: {[owner]: string[]} }` (the overlay uses `sender.tab.id`; the popup passes the id) |
+| `{ type: 'getTabData', tabId? }` | overlay or popup | The `summarize` result for the tab (`site`, `trackers`, `companies`, `eyeCount`, `openCount`, `companyCount`, `requestCount`; each tracker has `domain`, `owner`, `displayName`, `category`, `fingerprinting`, `count`, `closed`) plus `blocked: [{domain, owner, displayName, category}]` (every closed tracker, on this page or not), `settings: { sound }` and `alsoSeen: {[owner]: string[]}` (other sites, newest first, at most 20). A content script always gets its own tab (`sender.tab.id`); an extension page passes `tabId`, or none to get only `blocked` and `settings` (the settings page). |
 | `{ type: 'block', domains: string[] }` | overlay or popup | `{ results: { [domain]: boolean } }` |
 | `{ type: 'unblock', domains: string[] }` | popup or options | `{ results: { [domain]: boolean } }` |
 | `{ type: 'setSetting', key: 'sound', value: boolean }` | overlay or options | `{ ok }` |
