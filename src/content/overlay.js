@@ -10,7 +10,7 @@ import { createBar } from './bar.js';
 import { createEyeLayer } from './eyes.js';
 import { buildScene } from '../core/scene.js';
 import { layoutEyes } from '../core/layout.js';
-import { createMotion } from './motion.js';
+import { createMotion, TIMING } from './motion.js';
 import { createLabel } from './label.js';
 import { hashString, mulberry32 } from '../core/prng.js';
 
@@ -59,7 +59,15 @@ export function createOverlay({ document, window, chrome, random = Math.random }
     style.textContent = OVERLAY_CSS;
     const root = el(document, 'div', { class: reducedMotion() ? 'root reduced' : 'root' });
     const eyesSvg = svg(document, 'svg', { class: 'eyes', role: 'group', 'aria-label': 'Eyes' });
-    const bar = createBar({ doc: document, onDone: () => close() });
+    const bar = createBar({
+      doc: document,
+      onDone: () => close(),
+      onCloseAll: () => closeAll(current),
+      onManage: () => {
+        chrome.runtime.sendMessage({ type: 'openOptions' }).catch(() => {});
+      },
+      onSound: () => {}
+    });
     const labelLayer = el(document, 'div', { class: 'label-layer' });
     root.append(
       el(document, 'div', { class: 'dim' }),
@@ -73,7 +81,7 @@ export function createOverlay({ document, window, chrome, random = Math.random }
     shadow.append(style, root);
 
     const previousFocus = document.activeElement;
-    const current = { host, shadow, root, eyesSvg, bar, previousFocus, disposers: [], closed: false, layer: createEyeLayer({ doc: document, svgRoot: eyesSvg }), scene: null, layout: null, label: null };
+    const current = { host, shadow, root, eyesSvg, bar, previousFocus, disposers: [], closed: false, layer: createEyeLayer({ doc: document, svgRoot: eyesSvg }), scene: null, layout: null, label: null, closingAll: false };
     current.label = createLabel({ doc: document, layer: labelLayer, viewport: viewportSize, reduced: reducedMotion, onCloseEye: (eye) => closeEye(current, eye) });
     session = current;
 
@@ -208,9 +216,102 @@ export function createOverlay({ document, window, chrome, random = Math.random }
     if (view && view.node.isConnected) view.node.focus({ preventScroll: true });
   }
 
-  // Closing an eye is wired in the next step; until then the label reports that it could not.
-  async function closeEye() {
-    return false;
+  // --- closing eyes -------------------------------------------------------------------------
+
+  function counts(current) {
+    const trackers = current.data.trackers;
+    return {
+      eyeCount: trackers.length,
+      openCount: trackers.filter((t) => !t.closed).length,
+      companyCount: current.scene.companyCount
+    };
+  }
+
+  // Records that these domains are now closed, in the data, the scene eyes and the counter.
+  function markDomainsClosed(current, domains) {
+    const closed = new Set(domains);
+    for (const t of current.data.trackers) if (closed.has(t.domain)) t.closed = true;
+    for (const eye of current.scene.eyes) {
+      if (eye.isOthers) {
+        for (const m of eye.members) if (closed.has(m.domain)) m.closed = true;
+        eye.closed = eye.members.every((m) => m.closed);
+      } else if (closed.has(eye.id)) {
+        eye.closed = true;
+      }
+    }
+    current.bar.setSummary(counts(current));
+  }
+
+  // Asks the service worker to block domains. Resolves with the set of domains that were closed.
+  async function requestBlock(domains) {
+    try {
+      const reply = await chrome.runtime.sendMessage({ type: 'block', domains });
+      const results = reply && reply.results && typeof reply.results === 'object' ? reply.results : {};
+      return new Set(domains.filter((d) => results[d] === true));
+    } catch {
+      return new Set();
+    }
+  }
+
+  // "Close this eye": block the tracker, then animate the eye shut. Resolves true on success.
+  async function closeEye(current, eye) {
+    if (eye.closed) return true;
+    current.bar.setNote('');
+    const ok = await requestBlock(eye.domains);
+    if (current.closed) return false;
+    const view = current.views.find((v) => v.eye === eye);
+    if (ok.size === 0 || ok.size < eye.domains.length) {
+      if (ok.size > 0) markDomainsClosed(current, [...ok]);
+      current.bar.setNote('This eye could not be closed.');
+      return false;
+    }
+    markDomainsClosed(current, eye.domains);
+    if (view) current.motion.closeEye(view);
+    current.label.markClosed(eye);
+    if (counts(current).openCount === 0) allClosed(current);
+    return true;
+  }
+
+  // "Close them all": block everything at once, then shut the eyes in turn, 120 ms apart.
+  async function closeAll(current) {
+    if (current.closingAll) return;
+    const open = current.views.filter((v) => !v.eye.closed);
+    if (open.length === 0) return;
+    current.closingAll = true;
+    current.bar.setBusy(true);
+    current.bar.setNote('');
+    const domains = [...new Set(open.flatMap((v) => v.eye.domains))];
+    const ok = await requestBlock(domains);
+    if (current.closed) return;
+    if (ok.size === 0) {
+      current.closingAll = false;
+      current.bar.setSummary(counts(current));
+      current.bar.setNote('The eyes could not be closed.');
+      return;
+    }
+    if (ok.size < domains.length) current.bar.setNote('Some eyes could not be closed.');
+    const closing = open.filter((v) => v.eye.domains.every((d) => ok.has(d)));
+    let remaining = closing.length;
+    closing.forEach((view, i) => {
+      current.motion.closeEye(view, {
+        delay: i * TIMING.closeStaggerMs,
+        onDone: () => {
+          markDomainsClosed(current, view.eye.domains);
+          current.label.markClosed(view.eye);
+          remaining -= 1;
+          if (remaining === 0) {
+            current.closingAll = false;
+            if (counts(current).openCount === 0) allClosed(current);
+            else current.bar.setSummary(counts(current));
+          }
+        }
+      });
+    });
+  }
+
+  // The last eye is shut: the room darkens a further step. The end state is calm.
+  function allClosed(current) {
+    current.root.classList.add('deeper');
   }
 
   function close() {

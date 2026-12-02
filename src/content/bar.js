@@ -11,26 +11,73 @@ export const BAR_MARGIN = 8;
  * @param {object} options
  * @param {Document} options.doc
  * @param {() => void} options.onDone Called when "Done" is pressed.
- * @returns {{element: HTMLElement, setSummary: Function, rect: Function}}
+ * @param {() => void} [options.onCloseAll] Called when "Close them all" is pressed.
+ * @param {() => void} [options.onManage] Called when "Manage" is pressed.
+ * @param {(on: boolean) => void} [options.onSound] Called with the new value when the sound toggle is pressed.
+ * @param {boolean} [options.sound] Whether sound is on when the bar opens.
+ * @returns {{element: HTMLElement, done: HTMLElement, closeAll: HTMLElement, soundButton: HTMLElement, setSummary: Function, setSound: Function, setNote: Function, rect: Function}}
  */
-export function createBar({ doc, onDone }) {
+export function createBar({ doc, onDone, onCloseAll = () => {}, onManage = () => {}, onSound = () => {}, sound = false }) {
+  // The counter is a polite live region, so changes are announced without taking focus.
   const counter = el(doc, 'span', { class: 'counter', 'aria-live': 'polite', 'aria-atomic': 'true' }, '');
+  const closeAll = el(doc, 'button', { type: 'button', class: 'close-all' }, 'Close them all');
+  const soundButton = el(doc, 'button', { type: 'button', class: 'sound', 'aria-pressed': 'false' }, 'Sound: off');
+  const manage = el(doc, 'button', { type: 'button', class: 'manage' }, 'Manage');
   const done = el(doc, 'button', { type: 'button', class: 'done' }, 'Done');
-  done.addEventListener('click', () => onDone());
+  const note = el(doc, 'span', { class: 'note', role: 'status' }, '');
   const bar = el(doc, 'div', { class: 'bar', role: 'region', 'aria-label': 'Trackers on this page' });
-  bar.append(counter, done);
+  bar.append(counter, closeAll, soundButton, manage, done, note);
+
+  let soundOn = false;
+  const setSound = (on) => {
+    soundOn = Boolean(on);
+    soundButton.textContent = soundOn ? 'Sound: on' : 'Sound: off';
+    soundButton.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+  };
+  setSound(sound);
+
+  closeAll.addEventListener('click', () => onCloseAll());
+  soundButton.addEventListener('click', () => onSound(!soundOn));
+  manage.addEventListener('click', () => onManage());
+  done.addEventListener('click', () => onDone());
 
   return {
     element: bar,
     done,
+    closeAll,
+    soundButton,
+    manage,
 
     /**
-     * Shows the counter text for a summary.
+     * Shows the counter text for a summary and enables "Close them all" only while an eye is open.
      * @param {{eyeCount: number, openCount: number, companyCount: number}} summary
      */
     setSummary(summary) {
       counter.textContent = formatCounter(summary);
       bar.dataset.state = counterState(summary);
+      closeAll.disabled = summary.openCount === 0;
+    },
+
+    /**
+     * Shows "Sound: on" or "Sound: off".
+     * @param {boolean} on
+     */
+    setSound,
+
+    /**
+     * Shows a short line next to the counter, for example when an eye could not be closed.
+     * @param {string} text Empty text clears it.
+     */
+    setNote(text) {
+      note.textContent = text;
+    },
+
+    /**
+     * Enables or disables "Close them all" while a close-all run is in progress.
+     * @param {boolean} busy
+     */
+    setBusy(busy) {
+      if (busy) closeAll.disabled = true;
     },
 
     /**
