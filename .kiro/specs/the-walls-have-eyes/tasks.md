@@ -99,8 +99,8 @@ Rules for the builder:
 
 ## Phase D. Overlay
 
-- [ ] 18. Overlay shell
-  - [ ] 18.1 `content/overlay.js` and `overlay.css.js`: single-init guard, `toggle` handling, host element with closed shadow root, dim layer (backdrop-filter, vignette, static grain), Escape and "Done", clean removal. jsdom tests: one host element added, `shadowRoot` is null from outside, removal leaves the DOM as before, a second `toggle` closes it, empty scene shows the "No known trackers" text.
+- [x] 18. Overlay shell
+  - [x] 18.1 `content/overlay.js` and `overlay.css.js`: single-init guard, `toggle` handling, host element with closed shadow root, dim layer (backdrop-filter, vignette, static grain), Escape and "Done", clean removal. jsdom tests: one host element added, `shadowRoot` is null from outside, removal leaves the DOM as before, a second `toggle` closes it, empty scene shows the "No known trackers" text.
   - _Requirements: R3.1, R3.2, R3.8, R3.9, R3.11, R9.8_
 
 - [ ] 19. Eye rendering
