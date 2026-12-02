@@ -159,8 +159,8 @@ Rules for the builder:
 
 ## Phase G. Documentation and delivery
 
-- [ ] 29. README
-  - [ ] 29.1 Write `README.md`: what it is with a screenshot, install (build and load unpacked), how to use, permission-by-permission justification, privacy statement, dataset attribution and the non-commercial note, "what this is not", known limits, license (MIT code plus data licenses).
+- [x] 29. README
+  - [x] 29.1 Write `README.md`: what it is with a screenshot, install (build and load unpacked), how to use, permission-by-permission justification, privacy statement, dataset attribution and the non-commercial note, "what this is not", known limits, license (MIT code plus data licenses).
   - _Requirements: R9.5, R10.6, R11.5_
 
 - [ ] 30. Kiro usage and demo
