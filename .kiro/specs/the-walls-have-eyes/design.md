@@ -228,7 +228,7 @@ Unit tests (examples, edge cases) and property tests (fast-check, at least 200 r
 | P15 | `pupilOffset` always lies inside the ellipse, for any target | eye-math |
 | P16 | `nextBlinkDelay(rand)` is in `[3000, 9000]` for any `rand` in `[0, 1)` | eye-math |
 | P17 | Rule allocation: ids are unique across any set of domains, existing domains keep their id, repeating a call changes nothing | blocking-rules |
-| P18 | `formatCounter` always includes the true eye and company numbers and uses singular forms for 1 | describe |
+| P18 | `formatCounter` always includes the true eye number, and the company number except in the all-closed text (which has none, per the design steering), and uses singular forms for 1 | describe |
 
 Other automated tests: build-script `transform` on a fixture (category precedence, sorting, determinism, no timestamps); service worker classification with fake `chrome`; blocking with a fake DNR API (including rejection); `privacy.test.js` source scan; manifest lint; jsdom tests that hostile strings (`<img onerror=...>`) become text in the label and popup, and that the shadow root is closed (`host.shadowRoot === null`).
 
