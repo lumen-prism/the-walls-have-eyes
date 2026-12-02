@@ -1,0 +1,367 @@
+{
+  "_builtWith": {
+    "tracker-radar": "abc123-def456",
+    "tracker-surrogates": "zzz"
+  },
+  "readme": "x",
+  "trackers": {
+    "adsco.example": {
+      "domain": "adsco.example",
+      "owner": {
+        "name": "Adco Holdings, Inc.",
+        "displayName": "Adco"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Advertising"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "adsco-cdn.example": {
+      "domain": "adsco-cdn.example",
+      "owner": {
+        "name": "Adco Holdings, Inc.",
+        "displayName": "Adco"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Content Delivery"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "stats.example": {
+      "domain": "stats.example",
+      "owner": {
+        "name": "Statly GmbH",
+        "displayName": "Statly"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Analytics"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "tagplus.example": {
+      "domain": "tagplus.example",
+      "owner": {
+        "name": "Statly GmbH",
+        "displayName": "Statly"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Third-Party Analytics Marketing"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "meter.example": {
+      "domain": "meter.example",
+      "owner": {
+        "name": "Statly GmbH",
+        "displayName": "Statly"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Audience Measurement"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "pixel.example": {
+      "domain": "pixel.example",
+      "owner": {
+        "name": "Adco Holdings, Inc.",
+        "displayName": "Adco"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Action Pixels"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "adtrack.example": {
+      "domain": "adtrack.example",
+      "owner": {
+        "name": "Adco Holdings, Inc.",
+        "displayName": "Adco"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Ad Motivated Tracking"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "adfraud.example": {
+      "domain": "adfraud.example",
+      "owner": {
+        "name": "Adco Holdings, Inc.",
+        "displayName": "Adco"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Ad Fraud"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "replay.example": {
+      "domain": "replay.example",
+      "owner": {
+        "name": "Replayer Ltd",
+        "displayName": "Replayer"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Session Replay"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "fp3.example": {
+      "domain": "fp3.example",
+      "owner": {
+        "name": "Replayer Ltd",
+        "displayName": "Replayer"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 3,
+      "cookies": 0.01,
+      "categories": [],
+      "default": "ignore",
+      "rules": []
+    },
+    "fp3-ads.example": {
+      "domain": "fp3-ads.example",
+      "owner": {
+        "name": "Adco Holdings, Inc.",
+        "displayName": "Adco"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 3,
+      "cookies": 0.01,
+      "categories": [
+        "Advertising"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "fp3-stats.example": {
+      "domain": "fp3-stats.example",
+      "owner": {
+        "name": "Statly GmbH",
+        "displayName": "Statly"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 3,
+      "cookies": 0.01,
+      "categories": [
+        "Analytics"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "fp3-fraud.example": {
+      "domain": "fp3-fraud.example",
+      "owner": {
+        "name": "Adco Holdings, Inc.",
+        "displayName": "Adco"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 3,
+      "cookies": 0.01,
+      "categories": [
+        "Ad Fraud"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "fp2.example": {
+      "domain": "fp2.example",
+      "owner": {
+        "name": "Misc Corp",
+        "displayName": "Misc"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 2,
+      "cookies": 0.01,
+      "categories": [],
+      "default": "ignore",
+      "rules": []
+    },
+    "social.example": {
+      "domain": "social.example",
+      "owner": {
+        "name": "Faceplace, Inc.",
+        "displayName": "Faceplace"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Social Network"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "share.example": {
+      "domain": "share.example",
+      "owner": {
+        "name": "Faceplace, Inc.",
+        "displayName": "Faceplace"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Social - Share"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "social-ads.example": {
+      "domain": "social-ads.example",
+      "owner": {
+        "name": "Faceplace, Inc.",
+        "displayName": "Faceplace"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Advertising",
+        "Social - Comment"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "stats-ads.example": {
+      "domain": "stats-ads.example",
+      "owner": {
+        "name": "Statly GmbH",
+        "displayName": "Statly"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Advertising",
+        "Analytics"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "replay-social.example": {
+      "domain": "replay-social.example",
+      "owner": {
+        "name": "Replayer Ltd",
+        "displayName": "Replayer"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Social Network",
+        "Session Replay"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "embed.example": {
+      "domain": "embed.example",
+      "owner": {
+        "name": "Misc Corp",
+        "displayName": "Misc"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Embedded Content"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "malware.example": {
+      "domain": "malware.example",
+      "owner": {
+        "name": "Misc Corp",
+        "displayName": "Misc"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [
+        "Malware"
+      ],
+      "default": "ignore",
+      "rules": []
+    },
+    "nocat0.example": {
+      "domain": "nocat0.example",
+      "owner": {
+        "name": "Misc Corp",
+        "displayName": "Misc"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 0,
+      "cookies": 0.01,
+      "categories": [],
+      "default": "ignore",
+      "rules": []
+    },
+    "nocat1.example": {
+      "domain": "nocat1.example",
+      "owner": {
+        "name": "Misc Corp",
+        "displayName": "Misc"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 1,
+      "cookies": 0.01,
+      "categories": [],
+      "default": "ignore",
+      "rules": []
+    },
+    "MixedCase.Example": {
+      "domain": "MixedCase.Example",
+      "owner": {
+        "name": "Misc Corp",
+        "displayName": "Misc"
+      },
+      "prevalence": 0.01,
+      "fingerprinting": 9,
+      "cookies": 0.01,
+      "categories": [
+        "Analytics"
+      ],
+      "default": "ignore",
+      "rules": []
+    }
+  },
+  "entities": {},
+  "domains": {},
+  "cnames": {}
+}

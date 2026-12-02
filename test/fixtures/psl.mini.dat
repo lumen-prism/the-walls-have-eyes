@@ -1,0 +1,45 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0.
+
+// VERSION: 2026-01-01_00-00-00_UTC
+// COMMIT: 0123456789abcdef0123456789abcdef01234567
+
+// ===BEGIN ICANN DOMAINS===
+
+// com : test comment
+com
+
+// uk : test
+uk
+ac.uk
+co.uk
+gov.uk
+org.uk
+
+// ck : wildcard and exception
+*.ck
+!www.ck
+
+// jp
+jp
+tokyo.jp
+*.kobe.jp
+!city.kobe.jp
+
+// cn, with an internationalized rule
+cn
+com.cn
+公司.cn
+
+// au : trailing comment after a space
+au
+com.au some trailing note
+
+// ===END ICANN DOMAINS===
+// ===BEGIN PRIVATE DOMAINS===
+
+// Example private rules, must not appear in the output
+blogspot.com
+github.io
+
+// ===END PRIVATE DOMAINS===
