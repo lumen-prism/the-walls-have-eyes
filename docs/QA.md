@@ -56,3 +56,17 @@ the task that asked for it. Tick an item and note the result when you run it.
   - The "others" eye (more than 60 trackers) shows a faint second lid line.
   - Closed eyes are a thin seam at half opacity.
   - Result: _not run_
+
+- [ ] **Task 22.3. Closing an eye on a real site.** On a page with trackers, open the
+  overlay, click an eye, press "Close this eye". Expect the lids to squeeze shut, a
+  faint wisp of dust, the counter to drop by one. Reload the page, open the overlay
+  again: the eye must still be a closed seam (see also the open question in 14.2).
+  In DevTools, Network tab, filter on the tracker's domain: its requests must show as
+  "blocked" (status "(blocked:other)" or "net::ERR_BLOCKED_BY_CLIENT"). Open the
+  extension's settings page ("Manage"), press "Open again" for that tracker, reload:
+  its requests go through again. Then press "Close them all": eyes close one after
+  another about 120 ms apart, the room darkens a further step and reads "All N eyes
+  are closed."
+  - Also check: closing a tracker never blocks navigating to the tracker's own site
+    (open `https://doubleclick.net/` directly: it must load).
+  - Result: _not run_

@@ -121,7 +121,7 @@ Rules for the builder:
 
 - [ ] 22. Closing eyes and the bar
   - [x] 22.1 `content/bar.js`: counter with `aria-live`, states from design steering, "Close them all", "Manage", "Done". Reserve the bar rectangle for `layoutEyes`. Tests for each counter state and for the reserved rectangle.
-  - [ ] 22.2 "Close this eye": send `block`, animate shut on success, show "This eye could not be closed." on failure. "Close them all": 120 ms stagger, then the darker step. Tests with a fake clock and a fake message channel, including a rejected block.
+  - [x] 22.2 "Close this eye": send `block`, animate shut on success, show "This eye could not be closed." on failure. "Close them all": 120 ms stagger, then the darker step. Tests with a fake clock and a fake message channel, including a rejected block.
   - [ ] 22.3 Manual check on a real site: close an eye, reload, the tracker's requests are blocked (check DevTools Network), "Open again" restores them.
   - _Requirements: R2.6, R6.1, R6.3, R6.6, R6.8, R6.9_
 
