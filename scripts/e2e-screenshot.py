@@ -19,6 +19,12 @@ leaves the machine and the counts are exact: N trackers give N eyes, or 60 eyes 
   python3 scripts/e2e-screenshot.py --trackers 37 --prefix eyes-37 --minimal --steps ''
   python3 scripts/e2e-screenshot.py --trackers 70 --prefix perf --steps measure
 
+The `audit` step (task 27) records Chromium's net-log while the extension is used (open the overlay,
+close an eye, close all, open the popup and settings pages, toggle sound, forget history) and then
+lists every request that did not come from the page itself. The extension must make none:
+
+  python3 scripts/e2e-screenshot.py --trackers 20 --minimal --steps poke,label,closeall,audit
+
 The `measure` step prints the time from the toolbar-click path to the first frame with the
 overlay in the page, and the frame rate with the overlay open, next to a baseline without it.
 Headless Chromium paints in software, so the frame rates are a pessimistic bound.
@@ -55,7 +61,7 @@ def parse_args():
     p.add_argument('--height', type=int, default=900)
     p.add_argument('--settle', type=int, default=9000, help='ms to let the page load its trackers')
     p.add_argument('--steps', default='open,look,near,poke,label,closeall',
-                   help='comma list of: open look near poke label closeall measure')
+                   help='comma list of: open look near poke label closeall measure audit')
     p.add_argument('--trackers', type=int, default=0,
                    help='serve a local page with exactly this many tracker domains instead of --url (offline)')
     p.add_argument('--minimal', action='store_true',
@@ -199,6 +205,47 @@ async def button_center(cdp, text):
     return None
 
 
+def audit_netlog(path, page_origin):
+    """Classifies every URL request in a Chromium net-log. Returns (page, extension_pages, other)."""
+    with open(path, encoding='utf-8') as f:
+        log = json.load(f)
+    start = log['constants']['logEventTypes']['URL_REQUEST_START_JOB']
+    page, internal, other = [], [], []
+    for event in log['events']:
+        if event.get('type') != start:
+            continue
+        params = event.get('params') or {}
+        url = params.get('url', '')
+        if not url:
+            continue
+        initiator = params.get('initiator', '')
+        row = {'url': url, 'initiator': initiator}
+        if url.startswith('chrome-extension://'):
+            internal.append(row)  # the extension loading its own files
+        elif initiator.startswith(page_origin) or url.startswith(page_origin):
+            page.append(row)
+        else:
+            other.append(row)
+    return page, internal, other
+
+
+async def click_text_in_overlay(cdp, page, text):
+    """Clicks a button inside the closed shadow root, found through CDP."""
+    center = await button_center(cdp, text)
+    if not center:
+        return False
+    await page.mouse.click(*center)
+    return True
+
+
+async def click_text(page, text, timeout=3000):
+    try:
+        await page.get_by_role('button', name=text, exact=True).first.click(timeout=timeout)
+        return True
+    except Exception:
+        return False
+
+
 async def main():
     args = parse_args()
     steps = set(filter(None, args.steps.split(',')))
@@ -206,6 +253,12 @@ async def main():
     profile = tempfile.mkdtemp(prefix='twhe-profile-')
     shot_path = lambda name: os.path.join(args.out, f'{args.prefix}-{name}.png')
     browser_args = [f'--disable-extensions-except={args.dist}', f'--load-extension={args.dist}']
+    netlog = None
+    if 'audit' in steps:
+        netlog = os.path.join(tempfile.mkdtemp(prefix='twhe-netlog-'), 'net.json')
+        # Keep the browser's own background traffic out of the log where a flag can do it.
+        browser_args += [f'--log-net-log={netlog}', '--disable-background-networking', '--disable-sync',
+                         '--disable-component-update', '--no-default-browser-check']
     server = fixture_dir = None
     url = args.url
     if args.trackers:
@@ -322,8 +375,51 @@ async def main():
                     await page.screenshot(path=shot_path('09-closeall-done'))
                 else:
                     print('could not find the Close them all button')
+
+            if 'audit' in steps:
+                # Poke an eye, close it from its label, close all, then use the extension pages.
+                if target:
+                    await page.mouse.move(target['cx'], target['cy'], steps=8)
+                    await page.wait_for_timeout(300)
+                    await page.mouse.click(target['cx'], target['cy'])
+                    await page.wait_for_timeout(1200)
+                closed_one = await click_text_in_overlay(cdp, page, 'Close this eye')
+                await page.wait_for_timeout(900)
+                closed_all = await click_text_in_overlay(cdp, page, 'Close them all')
+                await page.wait_for_timeout(5000)
+                print('closed one eye from its label:', closed_one, '| pressed Close them all:', closed_all)
+                print('counter:', await counter_text(cdp))
+                ext = sw.url.split('/')[2]
+                for name in ('popup/popup.html', 'popup/options.html'):
+                    extra = await ctx.new_page()
+                    await extra.goto(f'chrome-extension://{ext}/{name}')
+                    await extra.wait_for_timeout(600)
+                    if name.endswith('options.html'):
+                        await click_text(extra, 'Sound: off')
+                        await click_text(extra, 'Open again')
+                        await click_text(extra, 'Forget everything we remember')
+                        await click_text(extra, 'Yes, forget')
+                    await extra.wait_for_timeout(600)
+                    print(name, '->', ' | '.join((await extra.inner_text('body')).split('\n')[:6])[:150])
+                    await extra.close()
+                await page.wait_for_timeout(3000)
+
             await ctx.close()
+        if netlog:
+            origin = url.rstrip('/')
+            page_rows, internal, other = audit_netlog(netlog, origin)
+            from_extension = [r for r in other if r['initiator'].startswith('chrome-extension://')]
+            hosts = sorted({r['url'].split('/')[2] for r in page_rows if '://' in r['url']})
+            print(f'audit: {len(page_rows)} requests from the page ({len(hosts)} hosts), '
+                  f'{len(other)} from neither the page nor the extension')
+            for r in sorted({(r['url'].split('?')[0][:100], r['initiator']) for r in other}):
+                print('  other request (not from the page):', r[0], 'initiator:', r[1] or '(none)')
+            print(f'audit: requests started by the extension to the network: {len(from_extension)}')
+            for r in from_extension:
+                print('  EXTENSION REQUEST:', r['url'])
     finally:
+        if netlog:
+            shutil.rmtree(os.path.dirname(netlog), ignore_errors=True)
         shutil.rmtree(profile, ignore_errors=True)
         if server:
             server.shutdown()

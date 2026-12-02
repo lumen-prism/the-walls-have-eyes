@@ -149,8 +149,8 @@ Rules for the builder:
   - [ ] 26.3 Confirm the frame rate (idle overlay with 61 eyes near 60 fps) and the 150 ms open time in Chrome with a GPU. Headless Chromium paints in software and measured 7 to 9 fps; see `docs/QA.md`. Needs a human on real hardware. If it is still under budget there, the first options are a cheaper dim than the full-screen backdrop-filter during pointer movement and fewer per-eye layers (this needs a steering change first).
   - _Requirements: R3.10, R4.5, R4.7, R11.4_
 
-- [ ] 27. Privacy and security audit
-  - [ ] 27.1 Run `npm run lint:manifest` and the privacy test against the final build. Grep `dist/` for URLs and remote references. Confirm in the browser that the extension makes no network requests of its own (DevTools Network tab of the service worker). Record the result in `docs/QA.md`.
+- [x] 27. Privacy and security audit
+  - [x] 27.1 Run `npm run lint:manifest` and the privacy test against the final build. Grep `dist/` for URLs and remote references. Confirm in the browser that the extension makes no network requests of its own (Chromium net-log through `scripts/e2e-screenshot.py --steps audit`; the DevTools Network tab of the service worker is an optional second look). `test/unit/build-audit.test.js` repeats the dist checks. Record the result in `docs/QA.md`.
   - _Requirements: R9.1 to R9.8_
 
 - [ ] 28. Accessibility and manual QA

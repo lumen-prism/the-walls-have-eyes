@@ -111,3 +111,33 @@ at 12 eyes 15 to 18 fps.
   measured. `backdrop-filter` is required by the tech steering, so it was not removed.
 - Pending: run `scripts/e2e-screenshot.py --trackers 70 --steps measure` or the DevTools
   Performance panel on a machine with a GPU and write the numbers here.
+
+## Privacy and security audit (task 27)
+
+Run on the final build, headless Chrome for Testing 147.
+
+- [x] `npm run lint:manifest`: ok. The manifest has exactly `webRequest`,
+  `declarativeNetRequest`, `storage`, `scripting`, `host_permissions: ["<all_urls>"]`, no
+  `default_popup`, no `content_security_policy` override, no `web_accessible_resources`.
+- [x] `test/unit/privacy.test.js` (sources) and `test/unit/build-audit.test.js` (the
+  minified bundles built in memory, the HTML pages and the manifest): pass.
+- [x] `grep` of `dist/` for URLs and remote references. Two URLs, both in the data inlined
+  into `background/service-worker.js`: the `source.url` fields of the two snapshots
+  (`https://staticcdn.duckduckgo.com/trackerblocking/v6/current/extension-tds.json` and
+  `https://publicsuffix.org/list/public_suffix_list.dat`). They are attribution
+  metadata; no code reads them. No `fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`,
+  `EventSource`, `importScripts`, `eval`, `new Function`, `innerHTML` or dynamic `import()`.
+  The HTML pages load only `popup.css` and `popup.js` from the extension.
+- [x] Network use of the extension, checked with Chromium's net-log
+  (`python3 scripts/e2e-screenshot.py --trackers 20 --minimal --steps audit`). The run opens
+  the overlay on a page with 20 trackers, pokes an eye, presses "Close this eye", then
+  "Close them all" (the counter reads "All 20 eyes are closed."), then opens the popup and
+  settings pages in tabs, toggles sound, presses "Open again", "Forget everything we
+  remember" and "Yes, forget", and sits idle for 3 s. Result: 328 requests, all started by
+  the page (the tracker domains it asked for, which fail at name resolution by design) and
+  **0 requests started by the extension**. Four other requests came from the browser
+  itself (initiator "not an origin": `clients2.google.com/time`, `accounts.google.com`,
+  `android.clients.google.com/checkin`, `www.google.com/async/folae`); they are Chromium's
+  own background traffic, which the flags `--disable-background-networking` and
+  `--disable-sync` did not remove. This does not replace one look at the Network tab of the
+  service worker DevTools on a normal Chrome profile; that is optional and still open.

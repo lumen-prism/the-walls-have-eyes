@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FORBIDDEN } from '../fixtures/privacy-rules.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -44,18 +45,7 @@ export function stripComments(src) {
   return out;
 }
 
-export const FORBIDDEN = [
-  { name: 'fetch(', re: /\bfetch\s*\(/ },
-  { name: 'XMLHttpRequest', re: /XMLHttpRequest/ },
-  { name: 'WebSocket', re: /WebSocket/ },
-  { name: 'sendBeacon', re: /sendBeacon/ },
-  { name: 'eval(', re: /\beval\s*\(/ },
-  { name: 'new Function', re: /new\s+Function\b/ },
-  { name: 'innerHTML', re: /innerHTML/ },
-  { name: 'outerHTML', re: /outerHTML/ },
-  { name: 'insertAdjacentHTML', re: /insertAdjacentHTML/ },
-  { name: 'http(s) URL', re: /https?:\/\//i }
-];
+export { FORBIDDEN };
 
 /**
  * Returns the names of forbidden patterns found in the code part of a source.
