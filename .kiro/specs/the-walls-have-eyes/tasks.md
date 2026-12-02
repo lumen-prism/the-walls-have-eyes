@@ -15,7 +15,7 @@ Rules for the builder:
   - _Requirements: R9.5, R10.7, R11.1, R11.2, R11.3_
 
 - [ ] 2. Manifest lint and privacy guard
-  - [ ] 2.1 `scripts/lint-manifest.mjs` fails on: wrong `manifest_version`, any forbidden permission or `default_popup` (R9.5), missing required permission, relaxed `content_security_policy`, remote URLs in the manifest. Unit-test it with good and bad manifest fixtures.
+  - [x] 2.1 `scripts/lint-manifest.mjs` fails on: wrong `manifest_version`, any forbidden permission or `default_popup` (R9.5), missing required permission, relaxed `content_security_policy`, remote URLs in the manifest. Unit-test it with good and bad manifest fixtures.
   - [ ] 2.2 `test/unit/privacy.test.js` scans `src/**/*.js` and fails on the patterns in R9.6 (strip comments first; allow `https://` only in `src/data/*.md` and JSON). Test the scanner itself on sample strings.
   - _Requirements: R9.1, R9.5, R9.6_
 

@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "The Walls Have Eyes",
+  "version": "1.0.0",
+  "description": "Shows the web trackers that contact a page as eyes on its walls. Everything stays in your browser.",
+  "minimum_chrome_version": "127",
+  "permissions": ["webRequest", "declarativeNetRequest", "storage", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Who is watching this page?"
+  },
+  "options_page": "popup/options.html"
+}
