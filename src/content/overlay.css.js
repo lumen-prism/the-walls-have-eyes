@@ -101,7 +101,13 @@ export const OVERLAY_CSS = `
   cursor: pointer;
 }
 .bar button:hover { border-bottom-color: #d9d2c3; }
-.bar button:focus-visible, .eye:focus-visible { outline: 2px solid #d9d2c3; outline-offset: 3px; }
+.bar button:focus-visible { outline: 2px solid #d9d2c3; outline-offset: 3px; }
 .bar button[disabled] { color: #8b8577; cursor: default; border-bottom-color: transparent; }
 .note { color: #8b8577; font-style: italic; }
+
+.eye { cursor: pointer; outline: none; }
+.eye * { pointer-events: none; }
+.eye .hit { pointer-events: all; }
+.eye .ring { opacity: 0; }
+.eye:focus-visible .ring { opacity: 1; }
 `;
