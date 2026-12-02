@@ -48,9 +48,10 @@ const quantize = (v) => Math.trunc(v * 2000) / 2000 + 0;
  * @param {(id: number) => void} options.cancelFrame cancelAnimationFrame.
  * @param {() => number} options.rand A [0, 1) generator, for opening and blink timing.
  * @param {boolean} options.reducedMotion Whether the user prefers reduced motion.
+ * @param {(view: object) => void} [options.onOpenStart] Called when an eye's lids start to part (used for the breath sound).
  * @returns {object} start, stop, pause, resume, setPointer, setHover, setFocus, closeEye, isRunning, debug.
  */
-export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMotion }) {
+export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMotion, onOpenStart }) {
   let anims = [];
   const byView = new Map();
   let clock = 0;
@@ -78,6 +79,7 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
       closeFrom: 1,
       closeDuration: reducedMotion ? TIMING.reducedFadeMs : TIMING.closeMs,
       onDone: null,
+      started: false,
       settleStart: closed ? -Infinity : 0,
       fade: closed ? 1 : 0,
       dustStart: null,
@@ -129,6 +131,10 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
         if (t < 0) {
           a.o = 0;
         } else {
+          if (!a.started) {
+            a.started = true;
+            if (onOpenStart) onOpenStart(a.view);
+          }
           const p = Math.min(1, t / a.openDuration);
           a.o = easeOutCubic(p);
           if (p >= 1) {

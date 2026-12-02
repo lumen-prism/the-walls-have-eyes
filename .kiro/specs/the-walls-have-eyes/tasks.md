@@ -125,9 +125,9 @@ Rules for the builder:
   - [ ] 22.3 Manual check on a real site: close an eye, reload, the tracker's requests are blocked (check DevTools Network), "Open again" restores them.
   - _Requirements: R2.6, R6.1, R6.3, R6.6, R6.8, R6.9_
 
-- [ ] 23. Ambient sound
+- [x] 23. Ambient sound
   - [x] 23.1 `content/audio.js`: hum, LFO, low-pass, breath bursts with pan, master gain at most 0.08, fade out and dispose. Tests with a fake `AudioContext` that records nodes: gain cap, nothing starts while off, `dispose` stops and disconnects every node, a suspended context does not throw.
-  - [ ] 23.2 Sound toggle in the bar, persisted through `setSetting`, started inside the click gesture, a breath per opening eye, fade on close. Tests for default-off and persistence.
+  - [x] 23.2 Sound toggle in the bar, persisted through `setSetting`, started inside the click gesture, a breath per opening eye, fade on close. Tests for default-off and persistence.
   - _Requirements: R7.1 to R7.6_
 
 ## Phase E. Popup and settings

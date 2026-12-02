@@ -12,6 +12,7 @@ import { buildScene } from '../core/scene.js';
 import { layoutEyes } from '../core/layout.js';
 import { createMotion, TIMING } from './motion.js';
 import { createLabel } from './label.js';
+import { createAmbience } from './audio.js';
 import { hashString, mulberry32 } from '../core/prng.js';
 
 const HOST_TAG = 'whe-overlay';
@@ -31,9 +32,14 @@ const HOST_STYLE = [
  * @param {Window} deps.window
  * @param {typeof chrome} deps.chrome
  * @param {() => number} [deps.random] Source of randomness for motion timing (default Math.random). Layout never uses it.
+ * @param {() => object} [deps.createAudio] Creates the ambience (default: WebAudio through the page's AudioContext).
  * @returns {{toggle: Function, open: Function, close: Function, isOpen: Function, debug: object}}
  */
-export function createOverlay({ document, window, chrome, random = Math.random }) {
+export function createOverlay({ document, window, chrome, random = Math.random, createAudio }) {
+  const makeAudio = createAudio || (() => {
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    return Ctor ? createAmbience({ AudioContextClass: Ctor }) : null;
+  });
   let session = null;
 
   const reducedMotion = () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -66,7 +72,7 @@ export function createOverlay({ document, window, chrome, random = Math.random }
       onManage: () => {
         chrome.runtime.sendMessage({ type: 'openOptions' }).catch(() => {});
       },
-      onSound: () => {}
+      onSound: (on) => setSound(current, on)
     });
     const labelLayer = el(document, 'div', { class: 'label-layer' });
     root.append(
@@ -81,7 +87,7 @@ export function createOverlay({ document, window, chrome, random = Math.random }
     shadow.append(style, root);
 
     const previousFocus = document.activeElement;
-    const current = { host, shadow, root, eyesSvg, bar, previousFocus, disposers: [], closed: false, layer: createEyeLayer({ doc: document, svgRoot: eyesSvg }), scene: null, layout: null, label: null, closingAll: false };
+    const current = { host, shadow, root, eyesSvg, bar, previousFocus, disposers: [], closed: false, layer: createEyeLayer({ doc: document, svgRoot: eyesSvg }), scene: null, layout: null, label: null, closingAll: false, soundOn: false, audio: null };
     current.label = createLabel({ doc: document, layer: labelLayer, viewport: viewportSize, reduced: reducedMotion, onCloseEye: (eye) => closeEye(current, eye) });
     session = current;
 
@@ -107,6 +113,16 @@ export function createOverlay({ document, window, chrome, random = Math.random }
         if (!current.closed) relayout(current);
       });
     };
+    // Sound that is already switched on needs a user gesture before it may start (R7.6).
+    // The first pointer press inside the overlay, or the first key press, is that gesture.
+    const onGesture = () => startAudio(current);
+    root.addEventListener('pointerdown', onGesture, true);
+    window.addEventListener('keydown', onGesture, true);
+    current.disposers.push(() => {
+      root.removeEventListener('pointerdown', onGesture, true);
+      window.removeEventListener('keydown', onGesture, true);
+    });
+
     window.addEventListener('resize', onResize);
     current.disposers.push(() => window.removeEventListener('resize', onResize));
 
@@ -145,6 +161,8 @@ export function createOverlay({ document, window, chrome, random = Math.random }
 
   function render(current, data) {
     current.data = data;
+    current.soundOn = Boolean(data.settings && data.settings.sound);
+    current.bar.setSound(current.soundOn);
     current.scene = buildScene(data);
     current.bar.setSummary(current.scene);
     if (current.scene.eyeCount === 0) {
@@ -167,7 +185,11 @@ export function createOverlay({ document, window, chrome, random = Math.random }
       requestFrame: (cb) => window.requestAnimationFrame(cb),
       cancelFrame: (id) => window.cancelAnimationFrame(id),
       rand: mulberry32(Math.floor(random() * 2 ** 32)),
-      reducedMotion: reduced
+      reducedMotion: reduced,
+      // One soft breath for each eye that opens, panned toward where it is on the screen.
+      onOpenStart: reduced ? undefined : (view) => {
+        if (current.audio) current.audio.breath((view.state.cx / Math.max(1, viewportSize().width)) * 2 - 1);
+      }
     });
     current.motion = motion;
     motion.start();
@@ -214,6 +236,37 @@ export function createOverlay({ document, window, chrome, random = Math.random }
   function closeLabel(current) {
     const view = current.label.close();
     if (view && view.node.isConnected) view.node.focus({ preventScroll: true });
+  }
+
+  // --- sound --------------------------------------------------------------------------------
+
+  // Starts the ambience if sound is on and nothing is running. Called from a user gesture.
+  function startAudio(current) {
+    if (!current.soundOn || current.closed) return;
+    if (current.audio) {
+      current.audio.resume();
+      return;
+    }
+    const audio = makeAudio();
+    if (!audio) return;
+    current.audio = audio;
+    audio.start();
+  }
+
+  function stopAudio(current) {
+    if (!current.audio) return;
+    const audio = current.audio;
+    current.audio = null;
+    audio.fadeOut();
+  }
+
+  // The toggle in the bar: persist the choice, and start or fade the sound inside this click.
+  function setSound(current, on) {
+    current.soundOn = on;
+    current.bar.setSound(on);
+    chrome.runtime.sendMessage({ type: 'setSetting', key: 'sound', value: on }).catch(() => {});
+    if (on) startAudio(current);
+    else stopAudio(current);
   }
 
   // --- closing eyes -------------------------------------------------------------------------
@@ -312,6 +365,7 @@ export function createOverlay({ document, window, chrome, random = Math.random }
   // The last eye is shut: the room darkens a further step. The end state is calm.
   function allClosed(current) {
     current.root.classList.add('deeper');
+    stopAudio(current);
   }
 
   function close() {
@@ -319,6 +373,8 @@ export function createOverlay({ document, window, chrome, random = Math.random }
     if (!current) return;
     session = null;
     current.closed = true;
+    // The sound fades out over 1.5 s even though the overlay is gone at once.
+    stopAudio(current);
     for (const dispose of current.disposers.splice(0)) dispose();
     current.host.remove();
     const prev = current.previousFocus;
@@ -337,7 +393,8 @@ export function createOverlay({ document, window, chrome, random = Math.random }
       get layout() { return session && session.layout; },
       get scene() { return session && session.scene; },
       get views() { return session && session.views; },
-      get motion() { return session && session.motion; }
+      get motion() { return session && session.motion; },
+      get audio() { return session && session.audio; }
     }
   };
 }
