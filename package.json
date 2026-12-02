@@ -1,0 +1,25 @@
+{
+  "name": "the-walls-have-eyes",
+  "version": "1.0.0",
+  "description": "A Chrome extension that shows web trackers as eyes on the walls of the page you are reading.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "build": "node scripts/build.mjs",
+    "build:data": "node scripts/build-trackers.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "lint:manifest": "node scripts/lint-manifest.mjs",
+    "package": "node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "fast-check": "^4.11.0",
+    "jsdom": "^29.1.1",
+    "vitest": "^4.1.12"
+  }
+}
