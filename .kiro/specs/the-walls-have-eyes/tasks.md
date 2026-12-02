@@ -58,9 +58,9 @@ Rules for the builder:
   - [x] 9.3 Property tests P10, P11, P12, P13 over generated counts (0 to 5000), 1 to 61 eyes, viewports from 320 x 240 to 2560 x 1440, random reserved rectangles inside the viewport.
   - _Requirements: R3.4, R3.5, R3.6_ _Properties: P10, P11, P12, P13_
 
-- [ ] 10. `core/scene.js`
+- [x] 10. `core/scene.js`
   - [x] 10.1 `buildScene`. Unit tests: under, at and over 60 trackers; others eye members and count; closed state of the others eye; siblings list.
-  - [ ] 10.2 Property test P14.
+  - [x] 10.2 Property test P14.
   - _Requirements: R3.7, R5.6_ _Properties: P14_
 
 - [ ] 11. `core/eye-math.js`
