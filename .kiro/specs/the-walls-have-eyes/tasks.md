@@ -28,8 +28,8 @@ Rules for the builder:
 
 ## Phase B. Pure core (each module: unit tests and property tests)
 
-- [ ] 4. `core/prng.js`
-  - [ ] 4.1 `mulberry32`, `hashString`. Unit tests with fixed expected values. Property: outputs in `[0, 1)`, same seed gives the same sequence, `hashString` is deterministic.
+- [x] 4. `core/prng.js`
+  - [x] 4.1 `mulberry32`, `hashString`. Unit tests with fixed expected values. Property: outputs in `[0, 1)`, same seed gives the same sequence, `hashString` is deterministic.
   - _Requirements: R3.6_
 
 - [ ] 5. `core/domain.js`
