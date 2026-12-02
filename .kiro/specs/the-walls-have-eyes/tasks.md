@@ -139,8 +139,8 @@ Rules for the builder:
 
 ## Phase F. Polish and verification
 
-- [ ] 25. Icons and store assets
-  - [ ] 25.1 `scripts/make-icons.mjs` draws 16, 32, 48 and 128 px eye icons as PNG using only Node's `zlib` (no image dependency). Test: output files exist with the PNG signature and expected sizes. Add them to the manifest.
+- [x] 25. Icons and store assets
+  - [x] 25.1 `scripts/make-icons.mjs` draws 16, 32, 48 and 128 px eye icons as PNG using only Node's `zlib` (no image dependency). Test: output files exist with the PNG signature and expected sizes. Add them to the manifest.
   - _Requirements: R11.3_
 
 - [ ] 26. Performance pass
