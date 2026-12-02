@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 import fc from 'fast-check';
-import { pupilOffset, nextBlinkDelay, easeOutCubic, lidGeometry, driftOffset, openingTiming, blinkOpenness } from '../../src/core/eye-math.js';
+import { pupilOffset, nextBlinkDelay, easeOutCubic, lidGeometry, driftOffset, openingTiming, blinkOpenness, nearness, flinchDepth, shudder, waveDelays, WAVE_MAX_MS, WAVE_JITTER_MS } from '../../src/core/eye-math.js';
 
 const RUNS = { numRuns: 500 };
 const coord = fc.oneof(fc.double({ min: -1e6, max: 1e6, noNaN: true }), fc.double({ noNaN: true }), fc.constantFrom(0, Infinity, -Infinity));
@@ -11,7 +11,7 @@ describe('eye-math properties', () => {
     fc.assert(
       fc.property(coord, coord, coord, coord, radius, (tx, ty, cx, cy, r) => {
         const o = pupilOffset({ x: tx, y: ty }, { x: cx, y: cy }, r);
-        const q = (o.x / (0.22 * r)) ** 2 + (o.y / (0.12 * r)) ** 2;
+        const q = (o.x / (0.32 * r)) ** 2 + (o.y / (0.18 * r)) ** 2;
         return Number.isFinite(o.x) && Number.isFinite(o.y) && q <= 1 + 1e-9;
       }),
       RUNS
@@ -91,7 +91,7 @@ describe('motion helper properties', () => {
     fc.assert(
       fc.property(fc.double({ min: 0, max: 1e7, noNaN: true }), fc.double({ min: -1000, max: 1000, noNaN: true }), (t, phase) => {
         const d = driftOffset(t, phase);
-        return (d.x / 0.22) ** 2 + (d.y / 0.12) ** 2 <= 1 + 1e-9;
+        return (d.x / 0.32) ** 2 + (d.y / 0.18) ** 2 <= 1 + 1e-9;
       }),
       RUNS
     );
@@ -115,6 +115,59 @@ describe('motion helper properties', () => {
       fc.property(fc.double({ min: -1, max: 2, noNaN: true }), (p) => {
         const o = blinkOpenness(p);
         return o >= 0 && o <= 1;
+      }),
+      RUNS
+    );
+  });
+});
+
+describe('pupil travel, tilt and nearness properties', () => {
+  it('the pupil offset is inside the 0.32r by 0.18r ellipse of the eye for any target and any tilt up to 12 degrees', () => {
+    fc.assert(
+      fc.property(coord, coord, coord, coord, radius, fc.double({ min: -12, max: 12, noNaN: true }), (tx, ty, cx, cy, r, tilt) => {
+        const o = pupilOffset({ x: tx, y: ty }, { x: cx, y: cy }, r, tilt);
+        const q = (o.x / (0.32 * r)) ** 2 + (o.y / (0.18 * r)) ** 2;
+        return Number.isFinite(q) && q <= 1 + 1e-9;
+      }),
+      RUNS
+    );
+  });
+
+  it('nearness is within [0, 1] and never grows with distance', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 1e5, noNaN: true }), fc.double({ min: 0, max: 1e5, noNaN: true }), radius, (a, b, r) => {
+        const near = nearness(Math.min(a, b), r);
+        const far = nearness(Math.max(a, b), r);
+        return near >= 0 && near <= 1 && far >= 0 && far <= 1 && near >= far - 1e-12;
+      }),
+      RUNS
+    );
+  });
+
+  it('the flinch squint is within [0, 1] and the shudder never exceeds 4% of the radius', () => {
+    fc.assert(
+      fc.property(fc.double({ min: -1, max: 2, noNaN: true }), (p) => {
+        const d = flinchDepth(p);
+        const s = shudder(p);
+        return d >= 0 && d <= 1 && Math.abs(s.x) <= 0.04 + 1e-12 && Math.abs(s.y) <= 0.04 + 1e-12;
+      }),
+      RUNS
+    );
+  });
+
+  it('the close-all wave keeps distance order (without jitter), stays within 3.6 s plus jitter and is never negative', () => {
+    const point = fc.record({ cx: fc.double({ min: 0, max: 5000, noNaN: true }), cy: fc.double({ min: 0, max: 3000, noNaN: true }) });
+    fc.assert(
+      fc.property(fc.array(point, { maxLength: 80 }), point, fc.double({ min: 0, max: 0.999, noNaN: true }), (pts, o, j) => {
+        const origin = { x: o.cx, y: o.cy };
+        const plain = waveDelays(pts, origin, () => 0);
+        const jittered = waveDelays(pts, origin, () => j);
+        const dist = pts.map((p) => Math.hypot(p.cx - origin.x, p.cy - origin.y));
+        for (let a = 0; a < pts.length; a += 1) {
+          if (plain[a] < 0 || jittered[a] > WAVE_MAX_MS + WAVE_JITTER_MS + 1e-9) return false;
+          for (let b = 0; b < pts.length; b += 1) if (dist[a] < dist[b] && plain[a] > plain[b] + 1e-9) return false;
+        }
+        return true;
       }),
       RUNS
     );
