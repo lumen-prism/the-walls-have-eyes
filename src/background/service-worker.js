@@ -11,6 +11,9 @@ import { buildPsl, etld1, isThirdParty, normalizeHost } from '../core/domain.js'
 import { buildIndex, lookup } from '../core/match.js';
 import { emptyTab, recordRequest } from '../core/aggregate.js';
 import { createTabStore } from './tab-store.js';
+import { createBlocking } from './blocking.js';
+import { createHistory } from './history.js';
+import { createMessageRouter } from './messages.js';
 
 /**
  * Parses a request URL.
@@ -33,13 +36,15 @@ function httpHost(url) {
  * @param {typeof chrome} deps.chrome The chrome API (a fake in tests).
  * @param {object} deps.trackerSnapshot Parsed trackers.snapshot.json.
  * @param {object} deps.pslSnapshot Parsed psl.snapshot.json.
- * @returns {{store: ReturnType<typeof createTabStore>, onBeforeRequest: Function, whenIdle: () => Promise<void>}}
+ * @returns {{store: object, blocking: object, history: object, router: object, onBeforeRequest: Function, whenIdle: () => Promise<void>}}
  *   Handles used by tests.
  */
 export function createWorker({ chrome, trackerSnapshot: trackers, pslSnapshot: suffixes }) {
   const psl = buildPsl(suffixes);
   const index = buildIndex(trackers);
-  const store = createTabStore({ storage: chrome.storage.session });
+  const history = createHistory({ storage: chrome.storage.local, index });
+  const blocking = createBlocking({ chrome });
+  const store = createTabStore({ storage: chrome.storage.session, onFlush: (entries) => history.recordTabs(entries) });
 
   // Events for one tab run one after another, so a cold-started worker cannot
   // apply a request that follows a main-frame reset before the reset itself.
@@ -106,8 +111,23 @@ export function createWorker({ chrome, trackerSnapshot: trackers, pslSnapshot: s
     enqueue(tabId, () => store.delete(tabId));
   });
 
+  const router = createMessageRouter({ chrome, index, store, currentTab, blocking, history });
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (!router.isFromThisExtension(sender)) return false;
+    router.handle(message, sender).then(sendResponse, () => sendResponse({ ok: false, error: 'failed' }));
+    return true;
+  });
+
+  // Make the dynamic rules match the blocked map after install, update and browser start.
+  const reconcile = () => blocking.reconcile().catch(() => {});
+  chrome.runtime.onInstalled.addListener(reconcile);
+  chrome.runtime.onStartup.addListener(reconcile);
+
   return {
     store,
+    blocking,
+    history,
+    router,
     onBeforeRequest,
     /** Resolves when every queued job has finished. */
     async whenIdle() {

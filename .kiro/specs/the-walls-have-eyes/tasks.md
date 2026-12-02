@@ -87,9 +87,9 @@ Rules for the builder:
   - [x] 15.1 `background/blocking.js` (`block`, `unblock`, `listBlocked`, `reconcile`) with tests against the fake DNR: success path, rejection leaves storage unchanged, reconcile adds missing rules and removes orphans, repeat block is idempotent.
   - _Requirements: R6.1, R6.2, R6.4 to R6.7_
 
-- [ ] 16. History and messages
+- [x] 16. History and messages
   - [x] 16.1 `background/history.js` with tests: written on flush, never for incognito tabs, caps respected, `forget` empties it.
-  - [ ] 16.2 Message router (`getTabData`, `block`, `unblock`, `setSetting`, `forgetHistory`, `openOptions`) with shape validation and sender check. Tests: malformed messages rejected, foreign sender rejected, `getTabData` returns the shape in design section 5.
+  - [x] 16.2 Message router (`getTabData`, `block`, `unblock`, `setSetting`, `forgetHistory`, `openOptions`) with shape validation and sender check. Tests: malformed messages rejected, foreign sender rejected, `getTabData` returns the shape in design section 5.
   - _Requirements: R5.2, R9.2 to R9.4, R9.7_
 
 - [ ] 17. Toolbar click and fallback
