@@ -11,6 +11,7 @@ import { createEyeLayer } from './eyes.js';
 import { buildScene } from '../core/scene.js';
 import { layoutEyes } from '../core/layout.js';
 import { createMotion } from './motion.js';
+import { createLabel } from './label.js';
 import { hashString, mulberry32 } from '../core/prng.js';
 
 const HOST_TAG = 'whe-overlay';
@@ -59,25 +60,30 @@ export function createOverlay({ document, window, chrome, random = Math.random }
     const root = el(document, 'div', { class: reducedMotion() ? 'root reduced' : 'root' });
     const eyesSvg = svg(document, 'svg', { class: 'eyes', role: 'group', 'aria-label': 'Eyes' });
     const bar = createBar({ doc: document, onDone: () => close() });
+    const labelLayer = el(document, 'div', { class: 'label-layer' });
     root.append(
       el(document, 'div', { class: 'dim' }),
       el(document, 'div', { class: 'vignette' }),
       buildGrain(),
       el(document, 'div', { class: 'deepen' }),
       eyesSvg,
+      labelLayer,
       bar.element
     );
     shadow.append(style, root);
 
     const previousFocus = document.activeElement;
-    const current = { host, shadow, root, eyesSvg, bar, previousFocus, disposers: [], closed: false, layer: createEyeLayer({ doc: document, svgRoot: eyesSvg }), scene: null, layout: null };
+    const current = { host, shadow, root, eyesSvg, bar, previousFocus, disposers: [], closed: false, layer: createEyeLayer({ doc: document, svgRoot: eyesSvg }), scene: null, layout: null, label: null };
+    current.label = createLabel({ doc: document, layer: labelLayer, viewport: viewportSize, reduced: reducedMotion, onCloseEye: (eye) => closeEye(current, eye) });
     session = current;
 
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        close();
+        // Escape closes the label first, then the overlay.
+        if (current.label.isOpen()) closeLabel(current);
+        else close();
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
@@ -169,6 +175,13 @@ export function createOverlay({ document, window, chrome, random = Math.random }
     current.disposers.push(() => document.removeEventListener('visibilitychange', onVisibility));
 
     for (const view of current.views) {
+      view.node.addEventListener('click', () => toggleLabel(current, view));
+      view.node.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          toggleLabel(current, view);
+        }
+      });
       view.node.addEventListener('pointerenter', () => motion.setHover(view, true));
       view.node.addEventListener('pointerleave', () => motion.setHover(view, false));
       view.node.addEventListener('focus', () => motion.setFocus(view, true));
@@ -181,6 +194,23 @@ export function createOverlay({ document, window, chrome, random = Math.random }
     if (!current.scene || current.scene.eyeCount === 0) return;
     current.layout = computeLayout(current);
     current.layer.relayout(current.layout.eyes);
+    current.label.reposition();
+  }
+
+  // A second click on the same eye closes its label; a click on another eye opens that one instead.
+  function toggleLabel(current, view) {
+    if (current.label.current() === view) closeLabel(current);
+    else current.label.open(view, current.data);
+  }
+
+  function closeLabel(current) {
+    const view = current.label.close();
+    if (view && view.node.isConnected) view.node.focus({ preventScroll: true });
+  }
+
+  // Closing an eye is wired in the next step; until then the label reports that it could not.
+  async function closeEye() {
+    return false;
   }
 
   function close() {

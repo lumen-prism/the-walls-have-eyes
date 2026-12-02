@@ -115,8 +115,8 @@ Rules for the builder:
   - [x] 20.3 `prefers-reduced-motion` branch. Tests with a mocked `matchMedia`: all eyes open at once, no blink events, no drift.
   - _Requirements: R4.1 to R4.7_
 
-- [ ] 21. Specimen label
-  - [ ] 21.1 `content/label.js`: content order from `.kiro/steering/design.md`, positioned inside the viewport, closes on Escape, second click and other eye. Tests: hostile company and domain strings render as text, history empty state, "+N more", others-eye company list, label never leaves the viewport for eyes at all four corners.
+- [x] 21. Specimen label
+  - [x] 21.1 `content/label.js`: content order from `.kiro/steering/design.md`, positioned inside the viewport, closes on Escape, second click and other eye. Tests: hostile company and domain strings render as text, history empty state, "+N more", others-eye company list, label never leaves the viewport for eyes at all four corners.
   - _Requirements: R5.1 to R5.6, R9.6_
 
 - [ ] 22. Closing eyes and the bar

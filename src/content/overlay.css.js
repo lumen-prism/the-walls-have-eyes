@@ -110,4 +110,54 @@ export const OVERLAY_CSS = `
 .eye .hit { pointer-events: all; }
 .eye .ring { opacity: 0; }
 .eye:focus-visible .ring { opacity: 1; }
+
+.label-layer { position: absolute; inset: 0; }
+.label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  width: 320px;
+  overflow: auto;
+  padding: 16px 18px 14px;
+  background: #d8cfb8;
+  color: #2a2620;
+  border: 3px double rgba(42, 38, 32, 0.6);
+  font: 15px/1.45 ${FONT_SERIF};
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  pointer-events: auto;
+  outline: none;
+}
+.label.shown { opacity: 1; }
+.label.reduced { transition-duration: 150ms; }
+.label > * { position: relative; }
+.label .paper-grain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.1; pointer-events: none; }
+.label .title { margin: 0 0 4px; font-size: 18px; font-weight: normal; line-height: 1.25; }
+.label .kind { margin: 0 0 10px; }
+.label .category { font-variant: small-caps; letter-spacing: 0.08em; }
+.label .plain { font-style: italic; }
+.label .domains, .label .companies { list-style: none; margin: 0 0 10px; padding: 0; }
+.label .mono { font-family: ${FONT_MONO}; font-size: 0.9em; overflow-wrap: anywhere; }
+.label .companies li { margin: 0 0 6px; }
+.label .company { font-style: normal; }
+.label .requests, .label .seen { margin: 0 0 8px; }
+.label .action { margin: 12px 0 0; padding-top: 8px; border-top: 1px solid rgba(42, 38, 32, 0.35); }
+.label .action p { margin: 4px 0 0; }
+.label .closed-note { font-style: italic; }
+.label .error-note { font-style: italic; }
+.label button {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid #2a2620;
+  border-radius: 0;
+  padding: 2px 0;
+  margin: 0;
+  color: #2a2620;
+  font: inherit;
+  cursor: pointer;
+}
+.label button:focus-visible { outline: 2px solid #2a2620; outline-offset: 3px; }
+.label button[disabled] { opacity: 0.6; cursor: default; }
 `;
