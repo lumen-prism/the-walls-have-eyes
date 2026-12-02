@@ -42,10 +42,10 @@ Rules for the builder:
   - [x] 6.2 Property tests P4, P5, P6.
   - _Requirements: R1.2, R1.3_ _Properties: P4, P5, P6_
 
-- [ ] 7. `core/aggregate.js`
+- [x] 7. `core/aggregate.js`
   - [x] 7.1 `emptyTab`, `recordRequest`, `summarize`. Unit tests: grouping by company, counts, sort order and tie break, closed set handling, counter numbers.
-  - [ ] 7.2 Property tests P7, P8.
-  - [ ] 7.3 `recordVisit`, `alsoSeenAt`. Unit tests: newest first, caps, current site excluded, no duplicates. Property test P9.
+  - [x] 7.2 Property tests P7, P8.
+  - [x] 7.3 `recordVisit`, `alsoSeenAt`. Unit tests: newest first, caps, current site excluded, no duplicates. Property test P9.
   - _Requirements: R1.8, R2.1 to R2.4, R5.2, R9.2_ _Properties: P7, P8, P9_
 
 - [ ] 8. `core/describe.js`
