@@ -259,3 +259,115 @@ describe('closing details', () => {
     expect(dust.getAttribute('opacity')).toBe('0');
   });
 });
+
+describe('the sleeping eye (haunt)', () => {
+  const lashCount = (v) => (q(v.node, '.sleep-lashes').getAttribute('d').match(/M/g) || []).length;
+  const hidden = (v) => ['.halo', '.sclera', '.inside', '.lid-upper', '.lid-lower', '.lid-hatch', '.crease'].every((sel) => q(v.node, sel).getAttribute('display') === 'none');
+
+  it('draws only a seam and a few hanging lashes while the lids are shut', () => {
+    const v = createEyeView(doc, eye(), place, 0, { openness: 0 });
+    expect(hidden(v)).toBe(true);
+    expect(q(v.node, '.seam').getAttribute('stroke-opacity')).toBe('0.4');
+    expect(q(v.node, '.sleep-lashes').getAttribute('opacity')).toBe('1');
+    expect(q(v.node, '.sleep-lashes').getAttribute('d')).toMatch(/^M/);
+    expect(v.node.getAttribute('opacity')).toBe('1');
+    expect(v.node.getAttribute('data-closed')).toBe('false');
+  });
+
+  it('gives a large eye 6 to 9 lashes and a small one 3 to 4 relatively longer ones', () => {
+    const big = createEyeView(doc, eye(), { cx: 1, cy: 1, r: 60 }, 0, { openness: 0 });
+    const small = createEyeView(doc, eye(), { cx: 1, cy: 1, r: 20 }, 1, { openness: 0 });
+    expect(lashCount(big)).toBeGreaterThanOrEqual(6);
+    expect(lashCount(big)).toBeLessThanOrEqual(9);
+    expect(lashCount(small)).toBeGreaterThanOrEqual(3);
+    expect(lashCount(small)).toBeLessThanOrEqual(4);
+  });
+
+  it('hangs the lashes below the seam, and always draws the same ones for the same tracker', () => {
+    const a = createEyeView(doc, eye(), place, 0, { openness: 0 });
+    const b = createEyeView(doc, eye(), place, 1, { openness: 0 });
+    expect(q(a.node, '.sleep-lashes').getAttribute('d')).toBe(q(b.node, '.sleep-lashes').getAttribute('d'));
+    const ends = [...q(a.node, '.sleep-lashes').getAttribute('d').matchAll(/M([-\d.]+) ([-\d.]+)Q[-\d.]+ [-\d.]+ ([-\d.]+) ([-\d.]+)/g)];
+    expect(ends.length).toBeGreaterThan(0);
+    for (const m of ends) expect(Number(m[4])).toBeGreaterThan(Number(m[2]));
+    const other = createEyeView(doc, eye({ id: 'other.example' }), place, 2, { openness: 0 });
+    expect(q(other.node, '.sleep-lashes').getAttribute('d')).not.toBe(q(a.node, '.sleep-lashes').getAttribute('d'));
+  });
+
+  it('switches the full eye back on as the lids part, and the seam and lashes off', () => {
+    const v = createEyeView(doc, eye(), place, 0, { openness: 0 });
+    v.set({ openness: 0.5 });
+    v.flush();
+    expect(hidden(v)).toBe(false);
+    expect(q(v.node, '.inside').hasAttribute('display')).toBe(false);
+    expect(q(v.node, '.sleep-lashes').getAttribute('opacity')).toBe('0');
+    expect(q(v.node, '.seam').getAttribute('stroke-opacity')).toBe('0');
+    v.set({ openness: 0.1 });
+    v.flush();
+    expect(Number(q(v.node, '.sleep-lashes').getAttribute('opacity'))).toBeGreaterThan(0);
+    expect(Number(q(v.node, '.sleep-lashes').getAttribute('opacity'))).toBeLessThan(1);
+  });
+
+  it('leaves a closed (blocked) eye as a bare seam: no lashes, half opacity', () => {
+    const v = createEyeView(doc, eye({ closed: true }), place, 0);
+    expect(v.state.openness).toBe(0);
+    expect(q(v.node, '.sleep-lashes').getAttribute('opacity')).toBe('0');
+    expect(v.node.getAttribute('opacity')).toBe('0.5');
+    expect(hidden(v)).toBe(true);
+    expect(q(v.node, '.seam').getAttribute('stroke-opacity')).toBe('0.4');
+  });
+
+  it('takes the lashes away as a sleeping eye is closed', () => {
+    const v = createEyeView(doc, eye(), place, 0, { openness: 0 });
+    v.set({ fade: 0.5 });
+    v.flush();
+    expect(q(v.node, '.sleep-lashes').getAttribute('opacity')).toBe('0.5');
+    v.set({ fade: 1 });
+    v.flush();
+    expect(q(v.node, '.sleep-lashes').getAttribute('opacity')).toBe('0');
+  });
+
+  it('never calls a sleeping eye closed in its accessible name', () => {
+    const v = createEyeView(doc, eye(), place, 0, { openness: 0 });
+    expect(v.node.getAttribute('aria-label')).toBe('Google, advertising, 23 requests. Press Enter for details.');
+    expect(v.node.getAttribute('aria-label')).not.toMatch(/closed/);
+    expect(v.node.getAttribute('tabindex')).toBe('0');
+    expect(v.node.getAttribute('role')).toBe('button');
+    expect(q(v.node, '.hit')).not.toBeNull();
+  });
+
+  it('keeps hostile names as text and the node count per eye under 40', () => {
+    const hostile = createEyeView(doc, eye({ displayName: '<img src=x onerror=alert(1)>' }), place, 0, { openness: 0 });
+    expect(hostile.node.querySelector('img')).toBeNull();
+    expect(hostile.node.getAttribute('aria-label')).toContain('<img src=x onerror=alert(1)>');
+    expect(hostile.node.querySelectorAll('*').length + 1).toBeLessThan(40);
+  });
+});
+
+describe('the bloodshot eye (prying)', () => {
+  it('shows a red cast and stronger veins with blood, and none without it', () => {
+    const v = createEyeView(doc, eye(), place, 0, { openness: 0.8 });
+    expect(q(v.node, '.blood').getAttribute('opacity')).toBe('0');
+    expect(q(v.node, '.veins').getAttribute('stroke-opacity')).toBe('0.35');
+    v.set({ blood: 1 });
+    v.flush();
+    expect(Number(q(v.node, '.blood').getAttribute('opacity'))).toBeGreaterThan(0.3);
+    expect(Number(q(v.node, '.veins').getAttribute('stroke-opacity'))).toBeGreaterThan(0.8);
+    v.set({ blood: 0 });
+    v.flush();
+    expect(q(v.node, '.blood').getAttribute('opacity')).toBe('0');
+  });
+
+  it('turns a small eye red too, even though it has no veins', () => {
+    const v = createEyeView(doc, eye(), { cx: 1, cy: 1, r: 20 }, 0, { openness: 0.8 });
+    expect(q(v.node, '.veins')).toBeNull();
+    v.set({ blood: 1 });
+    expect(() => v.flush()).not.toThrow();
+    expect(Number(q(v.node, '.blood').getAttribute('opacity'))).toBeGreaterThan(0.3);
+  });
+
+  it('keeps the red cast inside the eye (it lives in the clipped group)', () => {
+    const v = createEyeView(doc, eye(), place, 0);
+    expect(q(v.node, '.inside .blood')).not.toBeNull();
+  });
+});

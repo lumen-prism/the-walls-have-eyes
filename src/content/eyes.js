@@ -7,14 +7,49 @@
 
 import { svg } from './dom.js';
 import { categoryInfo, eyeAriaLabel } from '../core/describe.js';
-import { lidGeometry, DEFAULT_SHAPE } from '../core/eye-math.js';
-import { eyeTraits, DETAIL_MIN_R } from '../core/traits.js';
+import { lidGeometry, DEFAULT_SHAPE, SEAM_CP } from '../core/eye-math.js';
+import { eyeTraits, DETAIL_MIN_R, almondPoint } from '../core/traits.js';
 
 const IRIS_R = 0.4;
 const PUPIL_R = IRIS_R * 0.42;
 const COLORS = { void: '#07060a', bone: '#d9d2c3', warm: '#f0e4c6', pupil: '#050406', vein: '#9b3a30' };
 
 const f = (v) => String(Math.round(v * 1000) / 1000 + 0);
+
+/** Openness below which a sleeping eye still shows its lash line, and above which only the open eye is drawn. */
+const SLEEP_FADE_O = 0.2;
+/** The red cast of a bloodshot eye, at full blood. */
+const BLOOD_CAST = 0.5;
+
+/**
+ * The lashes of a sleeping eye: a few short strokes hanging from the seam, as path data in eye radii.
+ * Small eyes get fewer and relatively longer ones, so they stay visible. The same tracker id always gives the same lashes.
+ * @param {object[]} lashes The eye's lash set from `eyeTraits` (6 to 9 lashes).
+ * @param {number} skew The eye's sideways shift of the almond peak.
+ * @param {boolean} detail Whether the eye is large (r >= 34 px).
+ * @returns {string} Path data.
+ */
+export function sleepLashPath(lashes, skew, detail) {
+  const picked = detail ? lashes : lashes.filter((_, i) => i % 2 === 0).slice(0, 4);
+  const boost = detail ? 1.1 : 1.7;
+  let d = '';
+  for (const lash of picked) {
+    const p = almondPoint(lash.t, SEAM_CP, skew);
+    const len = Math.hypot(p.dx, p.dy) || 1;
+    // Outward normal of the seam, pointing down: sleeping lashes hang.
+    let nx = -p.dy / len;
+    let ny = p.dx / len;
+    if (ny < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const L = lash.length * boost;
+    const ex = p.x + nx * L + lash.lean * L * 0.6 + lash.bend;
+    const ey = p.y + ny * L;
+    d += `M${f(p.x)} ${f(p.y)}Q${f(p.x + nx * L * 0.5 + lash.bend)} ${f(p.y + ny * L * 0.6)} ${f(ex)} ${f(ey)}`;
+  }
+  return d;
+}
 
 /** Concentric rings inside the iris. */
 export function ringsPath() {
@@ -90,10 +125,14 @@ export function buildDefs(doc) {
   const lower = stops(doc, svg(doc, 'linearGradient', { id: 'lid-lower', x1: '0', y1: '0', x2: '0', y2: '1' }), [
     [0, COLORS.void, 0.95], [0.4, COLORS.void, 0.7], [1, COLORS.void, 0]
   ]);
+  // A bloodshot eye: no red in the middle, a creeping red cast toward the corners.
+  const blood = stops(doc, svg(doc, 'radialGradient', { id: 'blood', gradientUnits: 'userSpaceOnUse', cx: '0', cy: '0', r: '1.05' }), [
+    [0.3, COLORS.vein, 0], [0.7, COLORS.vein, 0.55], [1, COLORS.vein, 0.9]
+  ]);
   const gloss = stops(doc, svg(doc, 'radialGradient', { id: 'gloss' }), [[0, COLORS.bone, 0.55], [1, COLORS.bone, 0]]);
   const hatch = svg(doc, 'pattern', { id: 'hatch', width: '0.05', height: '0.05', patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(40)' });
   hatch.append(svg(doc, 'path', { d: 'M0 0V0.05', stroke: COLORS.bone, 'stroke-opacity': '0.5', 'stroke-width': '0.008' }));
-  defs.append(bloom, sclera, iris, upper, lower, gloss, hatch);
+  defs.append(bloom, sclera, iris, upper, lower, blood, gloss, hatch);
   return defs;
 }
 
@@ -148,9 +187,14 @@ export function createEyeView(doc, eye, placement, index, options = {}) {
   const inside = svg(doc, 'g', { class: 'inside', 'clip-path': `url(#${clipId})` });
   const hair = svg(doc, 'path', { class: 'hair', fill: 'none', stroke: COLORS.bone, 'stroke-opacity': '0.25', 'stroke-width': '0.5', 'vector-effect': 'non-scaling-stroke' });
   inside.append(hair);
+  let veins = null;
   if (detail) {
-    inside.append(svg(doc, 'path', { class: 'veins', d: traits.veins, fill: 'none', stroke: COLORS.vein, 'stroke-opacity': '0.35', 'stroke-width': '0.4', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }));
+    veins = svg(doc, 'path', { class: 'veins', d: traits.veins, fill: 'none', stroke: COLORS.vein, 'stroke-opacity': '0.35', 'stroke-width': '0.4', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' });
+    inside.append(veins);
   }
+  // Hidden until the eye is pried open: the red cast of a bloodshot eye.
+  const blood = svg(doc, 'rect', { class: 'blood', x: '-1.2', y: '-1', width: '2.4', height: '2', fill: 'url(#blood)', opacity: '0' });
+  inside.append(blood);
   // The soft shadow the lids cast on the sclera: the clipped inner half of a wide stroke on the opening.
   const rim = svg(doc, 'path', { class: 'rim', fill: 'none', stroke: COLORS.void, 'stroke-opacity': '0.4', 'stroke-width': '0.2' });
 
@@ -184,6 +228,10 @@ export function createEyeView(doc, eye, placement, index, options = {}) {
   const crease = svg(doc, 'path', { class: 'crease', fill: 'none', stroke: COLORS.bone, 'stroke-opacity': '0.14', 'stroke-width': '0.5', 'vector-effect': 'non-scaling-stroke' });
   // A faint wisp that drifts off the seam when the eye closes. Hidden until `dust` is set to 0..1.
   const dust = svg(doc, 'path', { class: 'dust', d: 'M-0.12 0C-0.02 -0.14 0.1 -0.1 0.18 -0.26', fill: 'none', stroke: COLORS.bone, 'stroke-width': '0.6', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke', opacity: '0' });
+  // The sleeping eye: a thin curved seam with a few lashes hanging from it. Nothing else is drawn while the lids are shut.
+  const sk = shape.skew || 0;
+  const seam = svg(doc, 'path', { class: 'seam', d: `M-1 0C${f(-0.35 + sk)} ${SEAM_CP} ${f(0.35 + sk)} ${SEAM_CP} 1 0`, fill: 'none', stroke: COLORS.bone, 'stroke-opacity': '0.4', 'stroke-width': '0.9', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' });
+  const sleepLashes = svg(doc, 'path', { class: 'sleep-lashes', d: sleepLashPath(traits.lashes, sk, detail), fill: 'none', stroke: COLORS.bone, 'stroke-opacity': '0.45', 'stroke-width': '0.6', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' });
   const ring = svg(doc, 'ellipse', { class: 'ring', rx: '1.14', ry: '0.78', fill: 'none', stroke: COLORS.bone, 'stroke-width': '2', 'vector-effect': 'non-scaling-stroke' });
   const hit = svg(doc, 'circle', { class: 'hit', r: '1.1', fill: 'transparent' });
 
@@ -198,7 +246,16 @@ export function createEyeView(doc, eye, placement, index, options = {}) {
     extra = svg(doc, 'path', { class: 'extra-lid', fill: 'none', stroke: COLORS.bone, 'stroke-opacity': '0.25', 'stroke-width': '0.5', 'vector-effect': 'non-scaling-stroke' });
     root.append(extra);
   }
-  root.append(dust, ring, hit);
+  root.append(seam, sleepLashes, dust, ring, hit);
+
+  // The layers that are not drawn while the lids are shut.
+  const shutLayers = [halo, sclera, inside, upperLid, lowerLid, lidHatch, crease];
+  if (lashes) shutLayers.push(lashes);
+  if (extra) shutLayers.push(extra);
+  const setDisplay = (node, value) => {
+    if (value === null) node.removeAttribute('display');
+    else node.setAttribute('display', value);
+  };
 
   const view = {
     node: root,
@@ -206,13 +263,13 @@ export function createEyeView(doc, eye, placement, index, options = {}) {
     traits,
     shape,
     // Current values. `set` changes them; `flush` writes what changed.
-    state: { cx: placement.cx, cy: placement.cy, r: placement.r, scale: 1, openness: 0, lookX: 0, lookY: 0, dilate: 1, shx: 0, shy: 0, fade: eye.closed ? 1 : 0, dust: -1 },
+    state: { cx: placement.cx, cy: placement.cy, r: placement.r, scale: 1, openness: 0, lookX: 0, lookY: 0, dilate: 1, shx: 0, shy: 0, fade: eye.closed ? 1 : 0, dust: -1, blood: 0 },
     applied: {},
     dirty: true,
 
     /**
      * Changes some state values. Nothing is drawn until `flush`.
-     * @param {Partial<{scale: number, openness: number, lookX: number, lookY: number, dilate: number, shx: number, shy: number, fade: number, dust: number}>} patch
+     * @param {Partial<{scale: number, openness: number, lookX: number, lookY: number, dilate: number, shx: number, shy: number, fade: number, dust: number, blood: number}>} patch
      * @returns {boolean} Whether anything changed.
      */
     set(patch) {
@@ -272,6 +329,16 @@ export function createEyeView(doc, eye, placement, index, options = {}) {
         // The bloom fades with the lids, so a blinking eye leaves no pale disc behind.
         halo.setAttribute('opacity', f(Math.min(1, o * 4)));
         sclera.setAttribute('fill-opacity', visible ? '0.9' : '0');
+        // A sleeping eye draws only its seam and lashes: everything else is switched off, which also makes it cheap.
+        const show = visible ? null : 'none';
+        for (const node of shutLayers) setDisplay(node, show);
+        seam.setAttribute('stroke-opacity', f(0.4 * (1 - Math.min(1, o / SLEEP_FADE_O))));
+      });
+      // The lashes hang from a sleeping eye only. A closed eye (blocked) loses them as it settles.
+      write('sleep', f(Math.max(0, 1 - Math.min(1, s.openness / SLEEP_FADE_O)) * (1 - s.fade)), (v) => sleepLashes.setAttribute('opacity', v));
+      write('blood', f(s.blood), (b) => {
+        blood.setAttribute('opacity', f(BLOOD_CAST * b));
+        if (veins) veins.setAttribute('stroke-opacity', f(0.35 + 0.5 * b));
       });
       write('look', `translate(${f(s.lookX)} ${f(s.lookY)})`, (v) => look.setAttribute('transform', v));
       write('gloss', `translate(${f(s.lookX * 0.5)} ${f(s.lookY * 0.5)})`, (v) => gloss.setAttribute('transform', v));
