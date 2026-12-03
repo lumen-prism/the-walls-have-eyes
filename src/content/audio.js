@@ -10,6 +10,7 @@ export const FADE_OUT_SECONDS = 1.5;
 const FADE_IN_SECONDS = 2;
 const BREATH_SECONDS = 0.4;
 const MAX_BREATHS = 6;
+const CREAK_SECONDS = 0.9;
 
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 
@@ -18,7 +19,7 @@ const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
  * @param {object} options
  * @param {new () => AudioContext} options.AudioContextClass The AudioContext constructor (a fake in tests).
  * @param {(fn: () => void, ms: number) => unknown} [options.schedule] setTimeout, for tests.
- * @returns {{start: Function, resume: Function, breath: Function, fadeOut: Function, dispose: Function, isRunning: Function, state: Function}}
+ * @returns {{start: Function, resume: Function, breath: Function, creak: Function, fadeOut: Function, dispose: Function, isRunning: Function, state: Function}}
  */
 export function createAmbience({ AudioContextClass, schedule = (fn, ms) => setTimeout(fn, ms) }) {
   let ctx = null;
@@ -165,6 +166,54 @@ export function createAmbience({ AudioContextClass, schedule = (fn, ms) => setTi
     },
 
     /**
+     * One soft, wet creak for the moment the whole room opens at once: a low swell of band-passed noise
+     * with a short falling tone under it, quieter than a breath.
+     */
+    creak() {
+      if (!ctx || disposed || fading || ctx.state !== 'running' || sources.size >= MAX_BREATHS) return;
+      try {
+        const t = ctx.currentTime;
+        const source = ctx.createBufferSource();
+        source.buffer = noise;
+        source.loop = true;
+        const band = ctx.createBiquadFilter();
+        band.type = 'bandpass';
+        band.frequency.setValueAtTime(900, t);
+        band.Q.setValueAtTime(4, t);
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0, t);
+        env.gain.linearRampToValueAtTime(0.22, t + 0.35);
+        env.gain.linearRampToValueAtTime(0, t + CREAK_SECONDS);
+        source.connect(band);
+        band.connect(env);
+        env.connect(master);
+        // A short falling tone, 180 Hz to 120 Hz: the wet part of the sound.
+        const tone = ctx.createOscillator();
+        tone.type = 'sine';
+        tone.frequency.setValueAtTime(180, t);
+        tone.frequency.linearRampToValueAtTime(120, t + 0.6);
+        const toneGain = ctx.createGain();
+        toneGain.gain.setValueAtTime(0, t);
+        toneGain.gain.linearRampToValueAtTime(0.14, t + 0.25);
+        toneGain.gain.linearRampToValueAtTime(0, t + 0.7);
+        tone.connect(toneGain);
+        toneGain.connect(master);
+        const chain = [source, band, env, tone, toneGain];
+        sources.set(source, chain);
+        source.onended = () => {
+          sources.delete(source);
+          for (const n of chain) n.disconnect();
+        };
+        source.start(t);
+        tone.start(t);
+        tone.stop(t + 0.75);
+        source.stop(t + CREAK_SECONDS + 0.05);
+      } catch {
+        // A failed creak is not worth an error.
+      }
+    },
+
+    /**
      * Fades the sound out and then releases every node.
      * @param {number} [seconds] Fade length, 1.5 s by default.
      * @returns {Promise<void>} Resolves when everything has been released.
@@ -194,12 +243,14 @@ export function createAmbience({ AudioContextClass, schedule = (fn, ms) => setTi
       if (disposed) return;
       disposed = true;
       for (const [source, chain] of sources) {
-        try {
-          source.stop();
-        } catch {
-          // Already stopped.
+        for (const n of chain) {
+          try {
+            if (typeof n.stop === 'function') n.stop();
+          } catch {
+            // Already stopped.
+          }
+          n.disconnect();
         }
-        for (const n of chain) n.disconnect();
       }
       sources.clear();
       for (const n of nodes) {

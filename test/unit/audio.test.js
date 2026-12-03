@@ -243,3 +243,64 @@ describe('fadeOut and dispose', () => {
     expect(fake.ofKind('gain')[0].gain.events.at(-1)).toEqual(['ramp', 0, 0.5]);
   });
 });
+
+describe('creak (the whole room opens at once)', () => {
+  it('does nothing while off, before start, while suspended and after dispose', () => {
+    make();
+    expect(() => audio.creak()).not.toThrow();
+    expect(fake.created).toHaveLength(0);
+    make({ state: 'suspended', resumeWorks: false });
+    audio.start();
+    const before = fake.ofKind('bufferSource').length;
+    audio.creak();
+    expect(fake.ofKind('bufferSource')).toHaveLength(before);
+    make();
+    audio.start();
+    audio.dispose();
+    expect(() => audio.creak()).not.toThrow();
+    expect(fake.ofKind('bufferSource')).toHaveLength(0);
+  });
+
+  it('is one band-passed noise swell near 900 Hz under a falling 180 to 120 Hz tone, quieter than a breath', () => {
+    make();
+    audio.start();
+    audio.creak();
+    const source = fake.ofKind('bufferSource')[0];
+    expect(source.started).toBe(true);
+    const band = fake.ofKind('filter').filter((f) => f.type === 'bandpass');
+    expect(band).toHaveLength(1);
+    expect(band[0].frequency.value).toBe(900);
+    const tone = fake.ofKind('oscillator').find((o) => o.events === undefined && o.frequency.events.some((e) => e[1] === 120));
+    expect(tone).toBeTruthy();
+    expect(tone.frequency.events.map((e) => e[1])).toEqual([180, 120]);
+    expect(tone.stopped).toBe(true);
+    // The swell peaks at 0.22, below the breath's 0.35, and the master stays under its cap.
+    const peaks = fake.ofKind('gain').map((g) => g.gain.maxSet);
+    expect(peaks).toContain(0.22);
+    expect(fake.ofKind('gain')[0].gain.maxSet).toBeLessThanOrEqual(MASTER_MAX);
+  });
+
+  it('releases its nodes when it ends, and dispose stops a creak in progress', () => {
+    make();
+    audio.start();
+    audio.creak();
+    const source = fake.ofKind('bufferSource')[0];
+    source.onended();
+    expect(source.disconnected).toBe(true);
+    audio.creak();
+    const second = fake.ofKind('bufferSource')[1];
+    const tones = fake.ofKind('oscillator');
+    audio.dispose();
+    expect(second.stopped).toBe(true);
+    expect(tones.every((t) => t.stopped)).toBe(true);
+    expect(fake.ofKind('gain').every((g) => g.disconnected)).toBe(true);
+  });
+
+  it('does not creak while fading out', () => {
+    make();
+    audio.start();
+    audio.fadeOut();
+    audio.creak();
+    expect(fake.ofKind('bufferSource')).toHaveLength(0);
+  });
+});
