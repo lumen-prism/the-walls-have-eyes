@@ -124,7 +124,7 @@ buildRule(domain, id) => ({
 `src/core/gaze.js` holds the numbers and the pure decisions; `src/content/motion.js` applies them inside the one loop.
 
 - Per eye (live, not blocked): `w` is lid progress in [0, 1] and openness is `easeOutCubic(w)`, so one number serves every direction and a change of direction never jumps. `want` is the target openness (0 asleep, 1 awake, or a partial value for focus, a held label and reduced motion), `wakeAt` and `sleepAt` and `restUntil` are loop-clock timestamps. There are no timers.
-- `gazeZone(edgeDistance, previous)` returns `near` (below 220 px), `far` (above 260 px) or `between` (keep the previous state). The edge distance is the distance from the cursor to the eye center minus its radius, and infinite while the cursor is unknown.
+- `gazeZone(edgeDistance, previous)` returns `near` (below 220 px) or `far` (above 260 px), and between the two it returns `previous`, so the edge does not flicker. The edge distance is the distance from the cursor to the eye center minus its radius, and infinite while the cursor is unknown.
 - `awakeCap(n)` is `max(1, floor(0.28 n))`. Each frame the loop counts eyes that want to be awake or have a wake scheduled. A far, rested, asleep eye may schedule a wake only while the count is below the cap. The scan starts at a rotating offset so low indices do not always win a slot.
 - A wake is `wakeAt = now + delay`, with the delay from `openingTiming(sizeRank, rand, rand)` (up to 2.5 s, larger eyes later) and the lid duration fixed per eye (1.2 to 2.4 s). Attention span (6 to 14 s) and rest (4 to 10 s) come from the seeded generator when the eye wakes.
 - Snapping shut: `want = 0` with a fall time of 140 ms (`w` decreases at 1/140 per ms). Drowsing: the same with 0.7 to 1.2 s, per eye.
