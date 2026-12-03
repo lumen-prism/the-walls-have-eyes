@@ -1,6 +1,6 @@
 # The Walls Have Eyes
 
-A Chrome extension that makes the trackers on a web page visible. Click the toolbar icon and the page dims into a dark room. One eye opens for every third-party tracker that has contacted the tab. Big eyes made many requests, small eyes made few. Click an eye to read, in plain words, who it belongs to and what it does. Close the ones you do not want.
+A Chrome extension that makes the trackers on a web page visible. Click the toolbar icon and the page dims into a dark room. There is one eye for every third-party tracker that has contacted the tab. They start asleep. Big eyes made many requests, small eyes made few. Click an eye to read, in plain words, who it belongs to and what it does. Close the ones you do not want.
 
 ![The overlay on a news site: eyes of different sizes and colors gathered along the edges of a dimmed page, a counter bar at the bottom.](docs/screenshots/after-02-open.png)
 
@@ -22,10 +22,10 @@ Then open `chrome://extensions`, switch on "Developer mode", choose "Load unpack
 ## How to use
 
 1. Open any web page and click the icon in the toolbar. The page dims and the eyes open, one after another.
-2. Move the pointer. The pupils follow it. Eyes blink at random, out of step with each other.
-3. Click an eye (or focus it with Tab and press Enter). A specimen label opens: the company, the domains involved, what the tracker does in plain words, how many requests it made on this page, and which other sites you visited where the same company was watching.
+2. Move the pointer. The eyes around it stay shut. The ones at the edge of your vision slowly open and watch you, and a quarter of the room at most is awake at a time. Hold still for two seconds and every eye opens and turns to you. Move again and the nearby ones snap shut. Pupils follow the pointer and eyes blink at random, out of step with each other.
+3. Click an eye (or focus it with Tab and press Enter). A shut eye is pried open, reluctantly and bloodshot, and a specimen label opens: the company, the domains involved, what the tracker does in plain words, how many requests it made on this page, and which other sites you visited where the same company was watching.
 4. "Close this eye" blocks that tracker's domain from then on. "Close them all" shuts every eye in a wave, and the room goes darker and quiet.
-5. "Sound: off" switches on a low ambient hum with a soft breath for each eye that opens. It is off by default.
+5. "Sound: off" switches on a low ambient hum with a soft breath for an eye that wakes at the edge, and one creak when the whole room opens. It is off by default.
 6. "Manage" opens the settings page, where you can open eyes again and erase the history. Escape closes the label first, then the overlay. "Done" closes the overlay.
 
 The counter reads, for example, `37 eyes on this page · 12 companies`. An eye is one tracker (one third-party domain from the bundled list). A company can own several eyes.
