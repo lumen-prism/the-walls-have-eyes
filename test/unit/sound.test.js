@@ -70,20 +70,36 @@ describe('turning it on', () => {
     expect(soundButton().getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('plays a breath for each eye that opens afterwards, panned toward it', async () => {
+  it('plays a breath for an eye that wakes on its own afterwards, panned toward it, at most one per 1.2 s', async () => {
     await setup({ n: 12 });
     soundButton().click();
-    let total = 0;
-    // Let eyes open a few at a time; each breath ends well before the next batch.
-    for (let i = 0; i < 40; i += 1) {
-      frames.advance(150);
+    const move = (x) => page.window.dispatchEvent(new page.window.MouseEvent('pointermove', { clientX: x, clientY: 880 }));
+    // The cursor keeps moving at the bottom left, so there is no still moment and the far eyes wake one by one.
+    for (let i = 0; i < 400; i += 1) {
+      move(10 + (i % 2));
+      frames.advance(100);
       for (const s of fake.ofKind('bufferSource')) if (s.onended) { s.onended(); }
     }
-    total = fake.ofKind('bufferSource').length;
-    expect(total).toBe(12);
+    const total = fake.ofKind('bufferSource').length;
+    expect(total).toBeGreaterThan(2);
+    expect(total).toBeLessThanOrEqual(Math.ceil(40000 / 1200) + 1);
     const pans = fake.ofKind('panner').map((p) => p.pan.value);
     expect(pans.every((p) => p >= -0.6 && p <= 0.6)).toBe(true);
-    expect(new Set(pans).size).toBeGreaterThan(3);
+    expect(new Set(pans).size).toBeGreaterThan(2);
+  });
+
+  it('plays one creak, and no breath per eye, when the cursor is still and the whole room opens', async () => {
+    await setup({ n: 12 });
+    soundButton().click();
+    frames.advance(1900);
+    const sources = fake.ofKind('bufferSource').length;
+    const tones = fake.ofKind('oscillator').length;
+    frames.advance(1700);
+    // The creak is one noise source and one tone; the 12 eyes add no further breaths.
+    expect(fake.ofKind('bufferSource').length).toBe(sources + 1);
+    expect(fake.ofKind('oscillator').length).toBe(tones + 1);
+    expect(fake.ofKind('gain')[0].gain.maxSet).toBeLessThanOrEqual(0.08);
+    expect(overlay.debug.views.every((v) => v.state.openness > 0.99)).toBe(true);
   });
 
   it('does not breathe for eyes that opened before the sound started', async () => {
@@ -209,7 +225,7 @@ describe('ending the sound', () => {
 });
 
 describe('reduced motion', () => {
-  it('keeps the hum but plays no breaths, because eyes open all at once', async () => {
+  it('keeps the hum but plays no breaths and no creak, because nothing wakes', async () => {
     await setup({ reduced: true, n: 10 });
     soundButton().click();
     frames.advance(5000);

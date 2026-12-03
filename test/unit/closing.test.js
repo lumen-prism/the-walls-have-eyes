@@ -217,7 +217,7 @@ describe('Close them all', () => {
     closeAll().click();
     await flush();
     frames.advance(3000);
-    expect(overlay.debug.motion.debug.anims.every((a) => a.mode === 'open')).toBe(true);
+    expect(overlay.debug.motion.debug.anims.every((a) => a.mode === 'live')).toBe(true);
     expect(counter()).toBe('6 eyes on this page \u00b7 5 companies');
     expect(overlay.debug.shadow.querySelector('.bar .note').textContent).toBe('The eyes could not be closed.');
     expect(closeAll().disabled).toBe(false);

@@ -288,18 +288,18 @@ describe('motion wiring', () => {
   };
   const eyes = () => [...overlay.debug.shadow.querySelectorAll('g.eye')];
 
-  it('starts one animation loop whose eyes open one after another', async () => {
+  it('starts one animation loop in which the room sleeps, a few eyes wake, and a still cursor wakes them all', async () => {
     await setup({ n: 12 });
     expect(overlay.debug.motion.isRunning()).toBe(true);
     // The overlay's own fade-in frame, plus the single motion frame.
     expect(frames.pending()).toBeLessThanOrEqual(2);
     expect(overlay.debug.views.every((v) => v.state.openness === 0)).toBe(true);
-    frames.advance(600);
+    frames.advance(1900);
     const open = overlay.debug.views.filter((v) => v.state.openness > 0.01).length;
-    expect(open).toBeGreaterThan(0);
-    expect(open).toBeLessThan(12);
+    expect(open).toBeLessThanOrEqual(3);
     frames.advance(6000);
-    expect(overlay.debug.motion.debug.anims.every((a) => a.mode === 'open')).toBe(true);
+    expect(overlay.debug.motion.debug.anims.every((a) => a.mode === 'live')).toBe(true);
+    expect(overlay.debug.views.filter((v) => v.state.openness > 0.01).length).toBe(12);
   });
 
   it('moves the pupils with the pointer, inside their ellipse', async () => {
@@ -362,13 +362,13 @@ describe('motion wiring', () => {
     expect(frames.pending()).toBe(0);
   });
 
-  it('with reduced motion opens all eyes at once, never blinks and does not drift', async () => {
+  it('with reduced motion shows every eye half open at once, never blinks and does not drift', async () => {
     await setup({ n: 15, reduced: true });
-    expect(overlay.debug.views.every((v) => v.state.openness === 1)).toBe(true);
+    expect(overlay.debug.views.every((v) => v.state.openness === 0.5)).toBe(true);
     expect(overlay.debug.shadow.querySelector('.root').classList.contains('reduced')).toBe(true);
     let min = 1;
     frames.advance(60000, () => overlay.debug.views.forEach((v) => { min = Math.min(min, v.state.openness); }));
-    expect(min).toBe(1);
+    expect(min).toBe(0.5);
     expect(overlay.debug.motion.debug.blinkLog).toEqual([]);
     expect(overlay.debug.views.every((v) => v.state.lookX === 0 && v.state.lookY === 0)).toBe(true);
   });

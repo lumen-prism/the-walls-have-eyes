@@ -203,11 +203,25 @@ export function createOverlay({ document, window, chrome, random = Math.random, 
       // One soft breath for each eye that opens, panned toward where it is on the screen.
       onOpenStart: reduced ? undefined : (view) => {
         if (current.audio) current.audio.breath((view.state.cx / Math.max(1, viewportSize().width)) * 2 - 1);
+      },
+      // When the cursor has been still and the whole room opens at once: one soft creak, not a breath per eye.
+      onStillness: reduced ? undefined : () => {
+        if (current.audio) current.audio.creak();
       }
     });
     current.motion = motion;
     motion.start();
     if (document.hidden) motion.pause();
+
+    current.lastInput = 'pointer';
+    const onKeyInput = () => { current.lastInput = 'key'; };
+    const onPointerInput = () => { current.lastInput = 'pointer'; };
+    window.addEventListener('keydown', onKeyInput, true);
+    window.addEventListener('pointerdown', onPointerInput, true);
+    current.disposers.push(() => {
+      window.removeEventListener('keydown', onKeyInput, true);
+      window.removeEventListener('pointerdown', onPointerInput, true);
+    });
 
     const onPointerMove = (event) => motion.setPointer(event.clientX, event.clientY);
     window.addEventListener('pointermove', onPointerMove, { passive: true, capture: true });
@@ -228,7 +242,8 @@ export function createOverlay({ document, window, chrome, random = Math.random, 
       });
       view.node.addEventListener('pointerenter', () => motion.setHover(view, true));
       view.node.addEventListener('pointerleave', () => motion.setHover(view, false));
-      view.node.addEventListener('focus', () => motion.setFocus(view, true));
+      // Only focus from the keyboard parts a sleeping eye; focus that follows a mouse click leaves it shut.
+      view.node.addEventListener('focus', () => motion.setFocus(view, true, current.lastInput === 'key'));
       view.node.addEventListener('blur', () => motion.setFocus(view, false));
     }
     current.disposers.push(() => motion.stop());
@@ -241,20 +256,25 @@ export function createOverlay({ document, window, chrome, random = Math.random, 
     current.label.reposition();
   }
 
-  // A second click on the same eye closes its label. A click on an eye pokes it: it flinches first
-  // (about 250 ms), then its label opens, replacing any other label.
+  // A second click on the same eye closes its label. A click on an eye pokes it: an awake eye flinches first
+  // (about 250 ms), a sleeping one is pried open (about 700 ms, bloodshot), then its label opens, replacing any other label.
   function toggleLabel(current, view) {
     if (current.label.current() === view) {
       closeLabel(current);
       return;
     }
+    // Only the latest poke opens a label, even if an earlier prying finishes after it.
+    current.pokes = (current.pokes || 0) + 1;
+    const token = current.pokes;
     current.motion.poke(view, () => {
-      if (!current.closed) current.label.open(view, current.data);
+      if (!current.closed && current.pokes === token) current.label.open(view, current.data);
     });
   }
 
   function closeLabel(current) {
     const view = current.label.close();
+    // The eye was held open (and bloodshot) by its label; let it go back to the normal rules.
+    if (view) current.motion.release(view);
     if (view && view.node.isConnected) view.node.focus({ preventScroll: true });
   }
 
