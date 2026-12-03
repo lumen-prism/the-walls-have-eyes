@@ -26,10 +26,10 @@ machine. 70 trackers give 60 eyes plus the "others" eye (61 eyes).
 |---|---|---|
 | Visuals: 12, 37, 61 eyes | Screenshots `docs/screenshots/eyes-12.png`, `eyes-37.png`, `eyes-61.png` checked against the steering: palette, small caps counter, serif type, no emoji, category iris colors and pupil shapes, clustering at the edges, bar kept clear, vignette and grain. 12 eyes: 0 in the calm ellipse; 37: 1 (2%); 61: 9 (14%), see Findings. | Judge the look on a real display and a GPU. |
 | Others eye (61 eyes) | Exactly one eye with the second lid line, ash, label lists the remaining 10 trackers by company. | |
-| Motion | Opening is staggered (0 of 12 open at 450 ms); eyes blink on their own and not in unison (at most 3 of 12 first blinks in the same half second); pupils drift when the pointer rests. | How the crowd "feels": speed, lag, nearness. |
+| Motion | The room starts asleep (0 of 12 open at 450 ms); eyes blink on their own and not in unison (at most 3 of 12 first blinks in the same half second); pupils drift when the cursor is unknown and stare at it when it is known. See "Haunt" below. | How the crowd "feels": speed, lag, nearness. |
 | Hover | Widens 12% (ratio 1.120). | |
 | Keyboard only | Shift+Tab from "Done" passes Manage, Sound, Close them all and reaches the eyes; Enter opens that eye's label; Escape closes the label first, then the overlay; focus ring screenshot looks right. | Keyboard feel with a screen reader. |
-| Reduced motion | All eyes open at once (12 of 12 at 450 ms), no blinking and no idle drift in 12 s; the normal-motion control shows both. | |
+| Reduced motion | All eyes half open at once (12 of 12 at 450 ms, identical lids), no blinking and no idle drift in 12 s; the normal-motion control blinks. | |
 | Sound | The toggle reads "Sound: on", is saved in `chrome.storage.local` and survives a reload. | **Listen**: hum, breaths, fade out; nothing loud; starts only after a click. |
 | Popup fallback | Injection into `chrome://extensions` is refused (`Cannot access a chrome:// URL`), which is the condition that triggers the popup path. | **Task 17.2**: click the real toolbar icon on `chrome://extensions`, then on `https://example.com`. |
 | Blocking | See "Closing an eye" below: all steps pass. | Look at DevTools Network on a real site. |
@@ -60,6 +60,32 @@ machine. 70 trackers give 60 eyes plus the "others" eye (61 eyes).
   through again.
 - "Close them all": the counter reads "All 20 eyes are closed." and a reload blocks all 20
   trackers.
+
+## Haunt (task 33)
+
+```
+npm run build
+python3 scripts/e2e-screenshot.py --prefix haunt --steps haunt --video docs/screenshots/haunt-sequence.webm
+```
+
+The step uses the real huffpost front page (network needed; the number of trackers differs from run to run, 104 to 138 in these runs, and the overlay draws 61 eyes). Screenshots in `docs/screenshots/`:
+`haunt-01-moving.png` (cursor circling in the middle: lash lines in the middle, about a quarter of the eyes open around the edges),
+`haunt-02-still-2.5s.png` and `haunt-02-still-6s.png` (cursor still: the room wakes together; the headless renderer is slow, so the loop clock runs behind the wall clock and the 2.5 s shot is mid-wake),
+`haunt-05-prying.png` and `haunt-06-pried-label.png` (a shut eye pried open, bloodshot, with its label, while the rest of the room stays asleep),
+`haunt-sequence.webm` (the whole run, 960 x 600, about 7 MB: moving, still, moving again, prying, label).
+
+Checklist for a person on real hardware (headless run: pass for everything except feel):
+
+| Check | Headless result | Pending |
+|---|---|---|
+| Eyes start shut as a lash line | `haunt-01-moving.png`: sleeping eyes are thin lash lines | Judge on a real display whether it reads "quiet, not a sticker sheet" |
+| Eyes near the cursor shut, the ones at the edge watch | Same shot; unit tests keep every eye within 190 px of the cursor shut over 90 s | The feel of the snap (140 ms) |
+| At most 28% awake outside stillness | Unit tests over 90 s (40 eyes: at most 11; 12 eyes: 3) and the screenshot (17 of 61 at most) | |
+| Stillness opens all, one creak | `haunt-02-still-6s.png`; jsdom test counts exactly one creak | **Listen** to the creak with sound on |
+| Click on a shut eye pries it open, bloodshot, then the label | `haunt-05-prying.png`, `haunt-06-pried-label.png` | The feel of the three tugs |
+| Keyboard: Tab reaches every eye, focus parts a sleeping eye, Enter pries it open | jsdom test `haunt.test.js` | Keyboard feel with a screen reader |
+| Reduced motion: eyes half open and static | jsdom tests and `scripts/e2e-checks.py` | |
+| Frame rate with 61 eyes | 11 fps in the headless software renderer (5 to 9 before); first frame after the host 126 ms in one run | Still needs a GPU (task 26.3) |
 
 ## Findings
 
