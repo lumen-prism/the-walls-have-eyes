@@ -189,7 +189,7 @@ Rules for the builder:
 
 Feedback: "not scary enough, and 153 open eyes at once triggers trypophobia". Every eye was wide open all the time, so the page read as wallpaper. Fear comes from being noticed, not from quantity. The steering (`.kiro/steering/design.md`, "Haunting") and requirement R12 were changed first. Task 32 already belongs to the polish pass, so this work is task 33.
 
-- [ ] 33. Haunt: the room sleeps and watches from the edge
+- [x] 33. Haunt: the room sleeps and watches from the edge
   - [x] 33.1 Spec first: steering ("Haunting", reduced motion, drift, audio, vocabulary), requirement R12, design 3.5 and properties P19 to P22, and this task list.
   - [x] 33.2 `core/gaze.js`: constants, `gazeZone` (with hysteresis), `awakeCap`, `pryOpenness`, `keepers`, `easeOutCubicInverse`, and the per-eye seeded gaze timing. JSDoc on every export. Unit tests and property tests P19 to P22.
   - [x] 33.3 `content/eyes.js`: the sleeping state (seam with a few lashes, nothing else), `display` off for the hidden layers, the bloodshot layer (`blood` state), and a blocked eye staying a bare seam. jsdom tests: lashes on a sleeping eye and not on a closed one, node count per eye still under 40, hostile strings still text, accessible name never says closed for a sleeping eye.
@@ -198,6 +198,6 @@ Feedback: "not scary enough, and 153 open eyes at once triggers trypophobia". Ev
   - [x] 33.6 Sound: `audio.creak()` for the stillness moment, breaths only for peripheral wakes and at most one per 1.2 s, nothing when sound is off or motion is reduced. Tests with the fake AudioContext, gain cap kept.
   - [x] 33.7 Re-run the existing suites (`npm test`, `npm run build`, `npm run lint:manifest`, `npm run check:size`) and fix what the new behaviour changes. Update `docs/QA.md` with the haunt checks.
   - [x] 33.8 Real-browser run through `scripts/e2e-screenshot.py` on the huffpost page: `docs/screenshots/haunt-*.png` for the mouse moving in the middle, after 2.5 s of stillness and a pried-open eye with its label, plus a frame sequence of the mouse moving and stopping.
-  - [ ] 33.9 `docs/KIRO_USAGE.md`: a short section on this redesign (feedback, spec change, implementation).
+  - [x] 33.9 `docs/KIRO_USAGE.md`: a short section on this redesign (feedback, spec change, implementation).
   - _Requirements: R4.4, R4.6, R7.4, R12.1 to R12.12_
   - _Properties: P19 to P22_

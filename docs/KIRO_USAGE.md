@@ -82,6 +82,20 @@ The fix started with the steering, not the code (`d21a3e8`): a darker room (`bri
 
 `scripts/e2e-screenshot.py` is what made that loop possible. It loads `dist/` into Chromium, opens a page, and takes the screenshots, finding the eyes through the closed shadow root with the DevTools protocol. It later grew a fixture mode with an exact number of trackers, which gave the 12, 37 and 61-eye screenshots, the open-time and frame-rate measurements, the network audit and, with `scripts/e2e-checks.py`, 46 headless checks of keyboard use, reduced motion, blocking and resize.
 
+## The haunt redesign: feedback, spec change, implementation
+
+After the polish pass the product owner looked at the screenshots again and said it was "not scary enough, and 153 open eyes at once triggers trypophobia" (the huffpost page reported between 104 and 138 trackers in the runs for this change, and 153 for the product owner; the overlay draws the 60 largest plus an "others" eye, and the counter keeps the true number). Every eye was wide open all the time, so the page read as wallpaper. The diagnosis in the request was the design brief: fear comes from being noticed, not from quantity.
+
+The loop was the same as before, with the spec first:
+
+1. **Steering and spec.** A new "Haunting" section in `.kiro/steering/design.md` set every number (shut eyes with a lash line, wake beyond 260 px, snap shut inside 220 px with hysteresis, 28% awake at most, wake together after 2 s of stillness, prying a shut eye open with a bloodshot tint). Requirement R12 and design section 3.5 followed, with properties P19 to P22, and tasks.md got task 33 with nine sub-tasks. Task 32 was already taken by the polish pass, so the new work is task 33, not 32. The request said "closed", but "closed eye" already means a blocked tracker in the vocabulary, so the steering says asleep and awake and keeps "closed" for blocked eyes.
+2. **Pure core first.** `src/core/gaze.js` holds the numbers and the decisions (zone with hysteresis, density cap, which eyes keep watching, the prying curve), with unit and property tests, before any DOM code changed.
+3. **Rendering, then motion.** A sleeping eye is a seam with a few hanging lashes and its other layers switched off (`display="none"`), so it is also cheaper to paint. The motion loop stayed one `requestAnimationFrame` with no per-eye timers: wake, rest and attention are timestamps against the loop clock, and a test spies on `setTimeout` to prove it.
+4. **Tests found things the first pass missed.** A 90 s simulated run showed 12 open eyes against a cap of 11: a closing eye and a newly waking eye overlapped for a moment, so the cap now counts a closing eye until it is mostly shut. Several of my own tests also failed because a "moving" cursor kept sending the same coordinates, which the loop correctly treats as no movement (browsers repeat the last position after a layout change), so stillness began and woke the room. The helper that jiggles the cursor by a pixel came from that.
+5. **A real browser caught one more.** The first run of the new `haunt` step in `scripts/e2e-screenshot.py` on huffpost showed the pried eye and its label in a room where every other eye was open again: the cursor rests while you read a label, which counted as stillness. The fix (reading a label, or poking an eye, is not stillness) went into the steering, the spec and a unit test first, then the code, and the screenshots were retaken.
+
+The result is in `docs/screenshots/haunt-*.png` and `haunt-sequence.webm`: the eyes around the cursor are shut, the ones at the edge watch, a still cursor wakes the room, and a click pries open a shut eye. The frame rate also went up a little in the same software renderer (11 fps against 5 to 9 with 61 eyes), because most eyes are now idle and not redrawn.
+
 ## What Kiro did not do for this project
 
 - It did not replace looking. The screenshots were read by the agent and then by the product owner, and the frame rate, the sound and the real toolbar click are still open (`docs/QA.md`, "Still pending").
