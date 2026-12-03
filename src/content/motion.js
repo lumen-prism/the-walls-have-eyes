@@ -432,7 +432,8 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
 
   function stepGaze() {
     if (reducedMotion || anims.length === 0) return;
-    if (!stillActive && clock - pointerAt >= GAZE.stillMs) enterStillness();
+    // Reading a label is not a still moment: while an eye is held open the rest of the room stays asleep.
+    if (!stillActive && !held && clock - pointerAt >= GAZE.stillMs) enterStillness();
     if (stillActive) {
       for (const a of anims) if (isLive(a) && a.wakeAt !== null && clock >= a.wakeAt) wake(a, true);
       return;
@@ -605,6 +606,8 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
       }
       held = a;
       aim(a);
+      // Going for one eye ends a still moment: the rest of the room goes back to the edge of your vision.
+      if (stillActive) leaveStillness();
       if (reducedMotion) {
         if (onDone) onDone();
         return;
@@ -628,6 +631,8 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
       if (!held || (view && byView.get(view) !== held)) return;
       held.fallMs = drowseMs(rand());
       held = null;
+      // The 2 s of stillness start again from here, not from the last cursor move.
+      pointerAt = clock;
       request();
     },
 

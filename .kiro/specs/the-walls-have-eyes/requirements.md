@@ -157,4 +157,5 @@ Terms: an eye is **asleep** when its lids are shut and **awake** when they are o
 8. THE system SHALL keep every eye reachable by keyboard, asleep or awake, with the same accessible name, and focusing an asleep eye SHALL part it so the focus ring surrounds an eye. A sleeping eye SHALL NOT be described as closed in its accessible name.
 9. WHERE `prefers-reduced-motion: reduce` is set, THE eyes SHALL be half open and static, with no waking, snapping, stillness opening, flinch or prying, and THE label SHALL open at once.
 10. THE behaviour SHALL run in the one existing `requestAnimationFrame` loop with no per-eye timers, SHALL animate only transforms, opacity and lid paths, and SHALL cost less per frame than eyes that are all open (sleeping eyes draw almost nothing).
-11. WHILE the cursor position is unknown, THE system SHALL use the idle drift; WHILE it is known, THE eyes SHALL NOT drift and SHALL keep looking at it.
+11. WHILE an eye is held open by its label, THE stillness of R12.4 SHALL NOT start, and its 2 s SHALL count from the moment the label closes.
+12. WHILE the cursor position is unknown, THE system SHALL use the idle drift; WHILE it is known, THE eyes SHALL NOT drift and SHALL keep looking at it.

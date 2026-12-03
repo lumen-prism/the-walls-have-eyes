@@ -199,5 +199,5 @@ Feedback: "not scary enough, and 153 open eyes at once triggers trypophobia". Ev
   - [ ] 33.7 Re-run the existing suites (`npm test`, `npm run build`, `npm run lint:manifest`, `npm run check:size`) and fix what the new behaviour changes. Update `docs/QA.md` with the haunt checks.
   - [ ] 33.8 Real-browser run through `scripts/e2e-screenshot.py` on the huffpost page: `docs/screenshots/haunt-*.png` for the mouse moving in the middle, after 2.5 s of stillness and a pried-open eye with its label, plus a frame sequence of the mouse moving and stopping.
   - [ ] 33.9 `docs/KIRO_USAGE.md`: a short section on this redesign (feedback, spec change, implementation).
-  - _Requirements: R4.4, R4.6, R7.4, R12.1 to R12.11_
+  - _Requirements: R4.4, R4.6, R7.4, R12.1 to R12.12_
   - _Properties: P19 to P22_

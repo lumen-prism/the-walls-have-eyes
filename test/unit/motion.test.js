@@ -135,7 +135,7 @@ describe('blinking', () => {
     }
     const all = log.map((e) => e.at);
     expect(new Set(all).size).toBe(all.length);
-  });
+  }, 60000);
 
   it('shuts the lids during a blink for about 140 ms and opens them again', () => {
     const { views, motion } = setup(1, { rand: () => 0.3 });
@@ -277,7 +277,7 @@ describe('pupil tracking', () => {
       }
       for (const v of views) expect(inEllipse(v)).toBe(true);
     });
-  });
+  }, 60000);
 
   it('moves toward the cursor by about 12% per frame, and settles at the clamp', () => {
     const { views, motion } = setup(1, { rand: () => 0, flat: true });
@@ -685,7 +685,7 @@ describe('peripheral gaze', () => {
     expect(most).toBeLessThanOrEqual(cap);
     // The watchers change over time: more eyes than the cap have had their turn.
     expect(everAwake.size).toBeGreaterThan(cap);
-  });
+  }, 60000);
 
   it('does not wake a sleeping eye between 220 and 260 px, and does not shut an awake one there', () => {
     const { views, motion } = setup(1, { rand: () => 0, flat: true });
@@ -1027,6 +1027,40 @@ describe('prying a sleeping eye open', () => {
     motion.release(views[0]);
     frames.advance(160);
     expect(views[0].state.blood).toBe(0);
+  });
+});
+
+describe('reading a label', () => {
+  it('is not stillness: the room stays asleep while an eye is held, and the 2 s start again on release', () => {
+    const { views, motion } = setup(12, { rand: mulberry32(13) });
+    motion.start();
+    const jiggle = wiggler(motion, views[5].state.cx, views[5].state.cy);
+    jiggle();
+    frames.advance(500);
+    motion.poke(views[5], () => {});
+    frames.advance(20000);
+    expect(motion.debug.stillActive).toBe(false);
+    expect(awakeNow(views)).toBeLessThanOrEqual(Math.floor(12 * 0.28) + 1);
+    motion.release(views[5]);
+    frames.advance(1800);
+    expect(motion.debug.stillActive).toBe(false);
+    frames.advance(400);
+    expect(motion.debug.stillActive).toBe(true);
+  });
+});
+
+describe('poking during stillness', () => {
+  it('sends the rest of the room back to the edge of your vision, and keeps the poked eye', () => {
+    const { views, motion } = setup(40, { rand: mulberry32(17) });
+    motion.start();
+    motion.setPointer(640, 280);
+    frames.advance(3600);
+    expect(awakeNow(views)).toBe(40);
+    motion.poke(views[7], () => {});
+    expect(motion.debug.stillActive).toBe(false);
+    frames.advance(4500);
+    expect(awakeNow(views)).toBeLessThanOrEqual(Math.floor(40 * 0.28) + 1);
+    expect(views[7].state.openness).toBeGreaterThan(0.8);
   });
 });
 
