@@ -25,6 +25,13 @@ lists every request that did not come from the page itself. The extension must m
 
   python3 scripts/e2e-screenshot.py --trackers 20 --minimal --steps poke,label,closeall,audit
 
+The `haunt` step (task 33.8) shows the sleeping room. It moves the mouse around the middle of the page,
+then holds it still, then moves again, then clicks a shut eye, and saves `<prefix>-01-moving.png`,
+`<prefix>-02-still.png`, `<prefix>-03-pried-label.png` (and a frame from the prying). With `--video PATH`
+the whole run is recorded to a .webm. Headless software rendering is slow, so the waits are generous:
+
+  python3 scripts/e2e-screenshot.py --prefix haunt --steps haunt --video docs/screenshots/haunt-sequence.webm
+
 The `measure` step prints the time from the toolbar-click path to the first frame with the
 overlay in the page, and the frame rate with the overlay open, next to a baseline without it.
 Headless Chromium paints in software, so the frame rates are a pessimistic bound.
@@ -62,7 +69,8 @@ def parse_args():
     p.add_argument('--height', type=int, default=900)
     p.add_argument('--settle', type=int, default=9000, help='ms to let the page load its trackers')
     p.add_argument('--steps', default='open,look,near,poke,label,closeall',
-                   help='comma list of: open look near poke label closeall measure audit')
+                   help='comma list of: open look near poke label closeall measure audit haunt')
+    p.add_argument('--video', default='', help='with the haunt step: save a recording of the run to this .webm path')
     p.add_argument('--trackers', type=int, default=0,
                    help='serve a local page with exactly this many tracker domains instead of --url (offline)')
     p.add_argument('--minimal', action='store_true',
@@ -290,6 +298,50 @@ async def click_text(page, text, timeout=3000):
         return False
 
 
+async def wander(page, cx, cy, ms, radius=70):
+    """Moves the mouse in a small circle around (cx, cy) for about `ms`, so it never rests."""
+    t = 0
+    end = asyncio.get_event_loop().time() + ms / 1000
+    while asyncio.get_event_loop().time() < end:
+        t += 1
+        await page.mouse.move(cx + radius * math.cos(t / 5), cy + radius * math.sin(t / 5))
+        await asyncio.sleep(0.04)
+
+
+async def run_haunt(page, cdp, boxes, args, shot_path):
+    """Task 33.8: the sleeping room. Eyes near the cursor are shut, the ones at the edge watch, a still cursor wakes them all."""
+    cx, cy = args.width / 2, args.height / 2 - 40
+    print('haunt: moving the mouse in the middle of the page')
+    await wander(page, cx, cy, 9000)
+    await page.screenshot(path=shot_path('01-moving'))
+    print('haunt: holding the mouse still')
+    # The loop clock never runs faster than real time, and headless software rendering is slow, so wait generously.
+    await page.wait_for_timeout(2500)
+    await page.screenshot(path=shot_path('02-still-2.5s'))
+    await page.wait_for_timeout(3500)
+    await page.screenshot(path=shot_path('02-still-6s'))
+    print('haunt: moving again')
+    await wander(page, cx - 200, cy + 60, 3500)
+    await page.screenshot(path=shot_path('03-moving-again'))
+    # A mid-sized eye away from the bar, to be pried open.
+    candidates = [b for b in boxes if 90 < b['w'] < 170 and b['cy'] < args.height - 200 and abs(b['cx'] - cx) > 300]
+    target = max(candidates, key=lambda b: b['w']) if candidates else (boxes[0] if boxes else None)
+    if target:
+        await page.mouse.move(target['cx'], target['cy'], steps=10)
+        await page.wait_for_timeout(1200)
+        await page.screenshot(path=shot_path('04-shut-under-cursor'))
+        await page.mouse.down()
+        await page.mouse.up()
+        await page.wait_for_timeout(450)
+        await page.screenshot(path=shot_path('05-prying'))
+        await page.wait_for_timeout(2500)
+        await page.screenshot(path=shot_path('06-pried-label'))
+        await page.wait_for_timeout(1500)
+        await page.keyboard.press('Escape')
+        await page.wait_for_timeout(2500)
+        await page.screenshot(path=shot_path('07-after-label'))
+
+
 async def main():
     args = parse_args()
     steps = set(filter(None, args.steps.split(',')))
@@ -303,7 +355,7 @@ async def main():
         # Keep the browser's own background traffic out of the log where a flag can do it.
         browser_args += [f'--log-net-log={netlog}', '--disable-background-networking', '--disable-sync',
                          '--disable-component-update', '--no-default-browser-check']
-    server = fixture_dir = None
+    server = fixture_dir = video_dir = None
     url = args.url
     if args.trackers:
         domains = pick_trackers(args.trackers)
@@ -315,14 +367,20 @@ async def main():
         print(f'fixture page with {len(domains)} tracker domains at {url}')
     try:
         async with async_playwright() as p:
+            video_options = {}
+            if args.video:
+                video_dir = tempfile.mkdtemp(prefix='twhe-video-')
+                video_options = {'record_video_dir': video_dir,
+                                 'record_video_size': {'width': args.width * 2 // 3, 'height': args.height * 2 // 3}}
             ctx = await p.chromium.launch_persistent_context(
                 profile, executable_path=args.chromium, headless=True,
-                args=browser_args, viewport={'width': args.width, 'height': args.height})
+                args=browser_args, viewport={'width': args.width, 'height': args.height}, **video_options)
             sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event('serviceworker')
             page = await ctx.new_page()
             await page.goto(url, wait_until='domcontentloaded', timeout=60000)
             await page.wait_for_timeout(args.settle)
-            if not args.minimal:
+            quiet = args.minimal or 'haunt' in steps
+            if not quiet:
                 await page.screenshot(path=shot_path('00-page'))
 
             baseline = await sample_frames(page, args) if 'measure' in steps else None
@@ -355,7 +413,7 @@ async def main():
             seen = await page.evaluate("() => new Promise((r) => { const w = () => window.__twhe.frame ? r(window.__twhe) : setTimeout(w, 5); w(); })")
 
             await page.mouse.move(args.width / 2, args.height / 2)
-            if not args.minimal:
+            if not quiet:
                 await page.wait_for_timeout(700)
                 await page.screenshot(path=shot_path('01-opening'))
                 await page.wait_for_timeout(3800)
@@ -366,6 +424,9 @@ async def main():
             boxes = await eye_boxes(cdp)
             print('eyes in the scene:', len(boxes))
             print('counter:', await counter_text(cdp))
+
+            if 'haunt' in steps:
+                await run_haunt(page, cdp, boxes, args, shot_path)
 
             if 'measure' in steps:
                 with_overlay = await sample_frames(page, args)
@@ -448,7 +509,12 @@ async def main():
                     await extra.close()
                 await page.wait_for_timeout(3000)
 
+            video_path = await page.video.path() if args.video else None
             await ctx.close()
+            if video_path:
+                os.makedirs(os.path.dirname(os.path.abspath(args.video)), exist_ok=True)
+                shutil.copyfile(video_path, args.video)
+                print('video:', args.video, round(os.path.getsize(args.video) / 1024), 'KB')
         if netlog:
             origin = url.rstrip('/')
             page_rows, internal, other = audit_netlog(netlog, origin)
@@ -469,6 +535,8 @@ async def main():
             server.shutdown()
         if fixture_dir:
             shutil.rmtree(fixture_dir, ignore_errors=True)
+        if video_dir:
+            shutil.rmtree(video_dir, ignore_errors=True)
     print('screenshots in', args.out)
 
 
