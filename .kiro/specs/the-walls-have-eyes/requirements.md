@@ -52,9 +52,9 @@ Terms follow `.kiro/steering/product.md`: a **tracker** is one dataset-listed th
 1. WHILE the overlay is open and the cursor moves, THE pupils SHALL move toward the cursor, clamped to the ellipse allowed by `.kiro/steering/design.md` so a pupil never leaves its eye.
 2. THE eyes SHALL blink at randomized intervals between 3 and 9 seconds, with independent per-eye timing, so that they are not synchronized.
 3. WHEN the pointer hovers over an eye, or the eye has keyboard focus, THE eye SHALL widen by about 12% and its pupil SHALL dilate.
-4. WHEN the overlay opens, THE eyes SHALL open gradually with randomized start delays up to 2.5 seconds.
+4. WHEN the overlay opens, THE eyes SHALL start asleep and SHALL wake gradually with randomized start delays up to 2.5 seconds, as set out in R12.
 5. WHILE `document.hidden` is true, THE overlay SHALL pause its animation loop.
-6. WHERE `prefers-reduced-motion: reduce` is set, THE overlay SHALL open all eyes at once with a short fade, and SHALL NOT blink, drift or spawn dust.
+6. WHERE `prefers-reduced-motion: reduce` is set, THE overlay SHALL show every eye that is not closed half open from the first frame, after a short fade, and SHALL NOT blink, drift, snap shut, wake or spawn dust.
 7. THE animation SHALL use a single `requestAnimationFrame` loop for all eyes.
 
 ## R5. Specimen label
@@ -90,7 +90,7 @@ Terms follow `.kiro/steering/product.md`: a **tracker** is one dataset-listed th
 1. THE sound SHALL be off by default.
 2. WHEN the user turns sound on in the overlay bar, THE system SHALL persist that choice in `chrome.storage.local` and start the sound in that same gesture.
 3. THE sound SHALL be generated only with WebAudio (oscillators and a noise buffer made at runtime). THE extension SHALL include no audio files.
-4. WHILE sound is on, THE system SHALL play a low hum and, when an eye opens, a short faint breath-like noise burst, with master gain not above 0.08.
+4. WHILE sound is on, THE system SHALL play a low hum and, when an eye wakes on its own, a short faint breath-like noise burst (at most one per 1.2 s), and at the moment of stillness (R12.4) one soft creak instead of a burst per eye, with master gain not above 0.08.
 5. WHEN the overlay closes or the last eye closes, THE sound SHALL fade out within 1.5 seconds and all audio nodes SHALL be released.
 6. IF the AudioContext cannot start or is suspended, THEN THE overlay SHALL stay silent without errors and retry on the next user gesture.
 
@@ -140,3 +140,21 @@ Terms follow `.kiro/steering/product.md`: a **tracker** is one dataset-listed th
 5. THE repository SHALL include a README with install steps, permission justifications, privacy statement, attribution, and a "what this is not" note; `docs/QA.md` with a manual checklist; `docs/DEMO.md` with the demo video script; and `docs/KIRO_USAGE.md` describing how specs, steering, hooks and property-based tests were used.
 6. EVERY file in the repository SHALL be written in English.
 7. THE overlay SHALL meet the accessibility rules in `.kiro/steering/design.md` (focusable eyes with labels, live counter, keyboard-only operation, contrast).
+
+## R12. The room sleeps and watches from the edge
+
+**User story:** As a person, I want the eyes to notice me and pretend they were not looking, so that being watched feels unsettling without a wall of open eyes.
+
+Terms: an eye is **asleep** when its lids are shut and **awake** when they are open. A sleeping eye is not a **closed** eye: only a blocked tracker is closed. Numbers are in `.kiro/steering/design.md` ("Haunting").
+
+1. WHEN the overlay opens, THE system SHALL draw every eye that is not closed asleep, as a thin curved lash line with a few short lashes and without sclera, iris, veins or bloom. A closed eye SHALL stay a bare seam without lashes.
+2. WHILE the cursor is more than 260 px from an asleep eye's edge and fewer than 28% of the eyes (at least one) are awake, THE eye SHALL wake after its own seeded delay and open slowly at its own seeded speed, and its pupil SHALL follow the cursor.
+3. WHEN the cursor comes within 220 px of an awake eye's edge, THE eye SHALL snap shut in about 140 ms. Between 220 and 260 px THE eye SHALL keep its state.
+4. WHEN the cursor has not moved for 2 seconds, THE system SHALL wake every eye that is not closed together (each with at most 300 ms of seeded jitter), SHALL turn them to the cursor, and, WHERE sound is on, SHALL play one soft creak.
+5. WHEN the cursor moves again after the stillness, THE eyes within 220 px SHALL snap shut at once, THE eyes beyond the density limit SHALL close slowly within 2.5 s (the ones farthest from the cursor keep watching), and the peripheral rules SHALL apply again.
+6. OUTSIDE the stillness moment, THE number of awake eyes SHALL NOT exceed 28% of the eyes (at least one), measured once the transitions of R12.5 are over. An awake eye SHALL fall asleep again after its own attention span and rest before it may wake again.
+7. WHEN the user clicks or presses Enter on an asleep eye, THE eye SHALL be pried open reluctantly (twitchy, not fully, bloodshot) and THE specimen label SHALL open when the prying ends. WHILE the label is open THE eye SHALL stay open and the nearby-cursor rule SHALL NOT shut it.
+8. THE system SHALL keep every eye reachable by keyboard, asleep or awake, with the same accessible name, and focusing an asleep eye SHALL part it so the focus ring surrounds an eye. A sleeping eye SHALL NOT be described as closed in its accessible name.
+9. WHERE `prefers-reduced-motion: reduce` is set, THE eyes SHALL be half open and static, with no waking, snapping, stillness opening, flinch or prying, and THE label SHALL open at once.
+10. THE behaviour SHALL run in the one existing `requestAnimationFrame` loop with no per-eye timers, SHALL animate only transforms, opacity and lid paths, and SHALL cost less per frame than eyes that are all open (sleeping eyes draw almost nothing).
+11. WHILE the cursor position is unknown, THE system SHALL use the idle drift; WHILE it is known, THE eyes SHALL NOT drift and SHALL keep looking at it.

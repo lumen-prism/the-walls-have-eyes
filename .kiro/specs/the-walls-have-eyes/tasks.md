@@ -184,3 +184,20 @@ Rules for the builder:
   - [x] 32.6 Poke flinch before the label, squeeze on close, close-all wave (`waveDelays` with tests).
   - [x] 32.7 Clustered layout with a calm middle. Property tests keep P10 and P11 and add the calm-middle property.
   - [x] 32.8 Before and after screenshots in `docs/screenshots/`.
+
+## Phase H. Haunt (feedback on the first screenshots)
+
+Feedback: "not scary enough, and 153 open eyes at once triggers trypophobia". Every eye was wide open all the time, so the page read as wallpaper. Fear comes from being noticed, not from quantity. The steering (`.kiro/steering/design.md`, "Haunting") and requirement R12 were changed first. Task 32 already belongs to the polish pass, so this work is task 33.
+
+- [ ] 33. Haunt: the room sleeps and watches from the edge
+  - [x] 33.1 Spec first: steering ("Haunting", reduced motion, drift, audio, vocabulary), requirement R12, design 3.5 and properties P19 to P22, and this task list.
+  - [ ] 33.2 `core/gaze.js`: constants, `gazeZone` (with hysteresis), `awakeCap`, `pryOpenness`, `keepers`, `easeOutCubicInverse`, and the per-eye seeded gaze timing. JSDoc on every export. Unit tests and property tests P19 to P22.
+  - [ ] 33.3 `content/eyes.js`: the sleeping state (seam with a few lashes, nothing else), `display` off for the hidden layers, the bloodshot layer (`blood` state), and a blocked eye staying a bare seam. jsdom tests: lashes on a sleeping eye and not on a closed one, node count per eye still under 40, hostile strings still text, accessible name never says closed for a sleeping eye.
+  - [ ] 33.4 `content/motion.js`: gaze policy in the one loop. Asleep start, peripheral waking with seeded delay and speed, snap shut inside 220 px, hysteresis, density cap 28% and rotation by attention span and rest, stillness after 2 s with seeded jitter, the exit from stillness, pointer events with unchanged coordinates ignored, pupils aimed while asleep, drift only while the cursor is unknown, blinks only when awake. Tests with the fake clock: the density cap over a long run, nearby eyes shut after a move, everything awake after stillness, no per-eye timers (one pending frame), pause freezes it.
+  - [ ] 33.5 Prying and holding: `poke` on a sleeping eye pries it open in 700 ms (twitchy, bloodshot), calls back, holds the eye until `release`; keyboard focus parts a sleeping eye to 60%; closing from the label still works. Reduced motion: half open at 50%, no animation, the label at once. Tests for each, including the overlay wiring and a close-all with sleeping eyes.
+  - [ ] 33.6 Sound: `audio.creak()` for the stillness moment, breaths only for peripheral wakes and at most one per 1.2 s, nothing when sound is off or motion is reduced. Tests with the fake AudioContext, gain cap kept.
+  - [ ] 33.7 Re-run the existing suites (`npm test`, `npm run build`, `npm run lint:manifest`, `npm run check:size`) and fix what the new behaviour changes. Update `docs/QA.md` with the haunt checks.
+  - [ ] 33.8 Real-browser run through `scripts/e2e-screenshot.py` on the huffpost page: `docs/screenshots/haunt-*.png` for the mouse moving in the middle, after 2.5 s of stillness and a pried-open eye with its label, plus a frame sequence of the mouse moving and stopping.
+  - [ ] 33.9 `docs/KIRO_USAGE.md`: a short section on this redesign (feedback, spec change, implementation).
+  - _Requirements: R4.4, R4.6, R7.4, R12.1 to R12.11_
+  - _Properties: P19 to P22_

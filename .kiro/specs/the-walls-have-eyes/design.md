@@ -55,7 +55,7 @@ The service worker owns every `chrome.*` privilege and all persistent state. The
 ### 2.3 `src/content`
 
 - `overlay.js`: guard so it initializes once per document (flag in the isolated world), then `onMessage('toggle')` opens or closes. Creates the host `<div>` (a single element appended to `document.documentElement`, `all: initial`, fixed, max z-index), attaches the closed shadow root, injects CSS from `overlay.css.js`, and builds the layers: dim layer (backdrop-filter, vignette, grain), eye layer (one `<svg>`), label layer, bar.
-- `eyes.js`: builds one `<g>` per eye from the anatomy in the visual steering, owns the rAF loop, per-eye state `{openness, target, blinkAt, hover, closing}`, and updates only attributes of eyes whose state changed.
+- `eyes.js`: builds one `<g>` per eye from the anatomy in the visual steering (including the sleeping lash line and the bloodshot layer), and updates only attributes of eyes whose state changed. `motion.js` owns the single rAF loop and the per-eye state machine (see 3.5).
 - `label.js`: builds the specimen label with `textContent` only and positions it inside the viewport.
 - `bar.js`: counter (aria-live), "Close them all", sound toggle, "Manage", "Done".
 - `audio.js`: `createAmbience()` returns `{ start, breath(pan), fadeOut, dispose }`. Built from an oscillator pair, a gain LFO, a low-pass filter and a noise `AudioBuffer` created at runtime.
@@ -119,6 +119,22 @@ buildRule(domain, id) => ({
 - Otherwise the 60 highest are kept and the rest become one `others` eye: `count` is the sum, `members` the domains, `category` `other`. Its `closed` state is true only if all members are closed.
 - Eyes carry `id` (domain or `"others"`), `owner`, `category`, `count`, `closed`, `siblings` (other domains of the same company on this page).
 
+### 3.5 Gaze policy (the room sleeps)
+
+`src/core/gaze.js` holds the numbers and the pure decisions; `src/content/motion.js` applies them inside the one loop.
+
+- Per eye (live, not blocked): `w` is lid progress in [0, 1] and openness is `easeOutCubic(w)`, so one number serves every direction and a change of direction never jumps. `want` is the target openness (0 asleep, 1 awake, or a partial value for focus, a held label and reduced motion), `wakeAt` and `sleepAt` and `restUntil` are loop-clock timestamps. There are no timers.
+- `gazeZone(edgeDistance, previous)` returns `near` (below 220 px), `far` (above 260 px) or `between` (keep the previous state). The edge distance is the distance from the cursor to the eye center minus its radius, and infinite while the cursor is unknown.
+- `awakeCap(n)` is `max(1, floor(0.28 n))`. Each frame the loop counts eyes that want to be awake or have a wake scheduled. A far, rested, asleep eye may schedule a wake only while the count is below the cap. The scan starts at a rotating offset so low indices do not always win a slot.
+- A wake is `wakeAt = now + delay`, with the delay from `openingTiming(sizeRank, rand, rand)` (up to 2.5 s, larger eyes later) and the lid duration fixed per eye (1.2 to 2.4 s). Attention span (6 to 14 s) and rest (4 to 10 s) come from the seeded generator when the eye wakes.
+- Snapping shut: `want = 0` with a fall time of 140 ms (`w` decreases at 1/140 per ms). Drowsing: the same with 0.7 to 1.2 s, per eye.
+- Stillness: when `now - pointerAt >= 2000`, once, every eye that is not blocked gets `want = 1`, `wakeAt = now + jitter (0 to 300 ms)` and a lid time of 0.5 to 0.8 s, and `sleepAt = Infinity`, and `onStillness` is called (the creak). A pointer move with new coordinates ends it: `keepers(distances, cap)` picks the `cap` farthest awake eyes; the others get a staggered `sleepAt` within 2.5 s. Eyes within the near zone snap shut at once. Pointer events with unchanged coordinates (the browser sends these after layout) are ignored, so they do not end stillness.
+- Look: pupils aim at the cursor even while asleep, so an eye opens already staring. Idle drift is used only while the cursor position is unknown.
+- Blinks: only an awake eye (`w` above 0.95) blinks, openness is `base * blinkOpenness`. The blink log records blinks that happened.
+- Prying: `poke` on an eye whose `w` is below 0.95 starts a prying of 700 ms: openness follows `pryOpenness(p)` (three tugs that slip back, never above 0.85, ends at 0.85), a shudder is added, and `blood` rises. The eye is then held (`want` 0.85, `blood` 1) until `release()`. `poke` on an awake eye keeps the 250 ms flinch. A blocked eye calls back at once. Reduced motion calls back at once.
+- Reduced motion: no gaze policy. Every live eye is at openness 0.5.
+- Rendering: a sleeping eye (`openness` 0 and not blocked) shows the seam and a static lash path. `inside`, the halo and the lids get `display="none"` while openness is 0, so a sleeping eye costs almost nothing to paint. The lash path fades out as openness passes 0.25 and with the blocked fade. `blood` changes the opacity of a red corner gradient and of the veins.
+
 ## 4. Data model
 
 ```ts
@@ -181,7 +197,7 @@ All messages are validated by shape in the receiver. A message from another send
 2. Service worker sends `toggle`. If there is no receiver, it runs `executeScript({ files: ['content/overlay.js'] })` and sends `toggle` again. If injection throws (chrome:// pages, Web Store, PDF viewer), it calls `action.setPopup({ tabId, popup: 'popup/popup.html?mode=popup&tabId=<id>' })` (the popup cannot tell which tab opened it, so the id is in the URL) then `action.openPopup()`. Chrome clears tab-scoped action state on navigation, so no cleanup code is needed (verified in task 17).
 3. Overlay opens, shows the dim layer immediately, sends `getTabData`.
 4. Service worker flushes the tab's cache, returns the data.
-5. Overlay runs `buildScene` and `layoutEyes` on the reply (the service worker already ran `summarize`), builds SVG, starts the rAF loop. Eyes open staggered.
+5. Overlay runs `buildScene` and `layoutEyes` on the reply (the service worker already ran `summarize`), builds SVG, starts the rAF loop. Every eye starts asleep and the gaze policy (3.5) wakes them.
 6. Clicking "Close this eye" sends `block`. On success the eye animates shut and the counter updates. On failure the eye stays open and the bar shows an error line.
 
 ## 7. Dataset choice and license
@@ -233,6 +249,10 @@ Unit tests (examples, edge cases) and property tests (fast-check, at least 200 r
 | P16 | `nextBlinkDelay(rand)` is in `[3000, 9000]` for any `rand` in `[0, 1)` | eye-math |
 | P17 | Rule allocation: ids are unique across any set of domains, existing domains keep their id, repeating a call changes nothing | blocking-rules |
 | P18 | `formatCounter` always includes the true eye number, and the company number except in the all-closed text (which has none, per the design steering), and uses singular forms for 1 | describe |
+| P19 | `gazeZone` is `near` below 220, `far` above 260 and keeps the previous zone in between, for any distance | gaze |
+| P20 | `awakeCap(n)` is between 1 and n, never above 28% of n for n >= 4, and non-decreasing in n | gaze |
+| P21 | `pryOpenness(p)` stays in [0, 0.85], starts at 0 and ends at 0.85, and has at least two backward slips | gaze |
+| P22 | `keepers(distances, cap)` returns exactly `min(cap, n)` distinct indices and every kept eye is at least as far as every dropped one | gaze |
 
 Other automated tests: build-script `transform` on a fixture (category precedence, sorting, determinism, no timestamps); service worker classification with fake `chrome`; blocking with a fake DNR API (including rejection); `privacy.test.js` source scan; manifest lint; jsdom tests that hostile strings (`<img onerror=...>`) become text in the label and popup, and that the shadow root is closed (`host.shadowRoot === null`).
 

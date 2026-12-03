@@ -18,8 +18,8 @@ Kiroween 2026 entry, category "Costume Contest": a haunting but polished interfa
 
 1. The user clicks the toolbar icon on any page. The page dims into a vignette and one eye opens per third-party tracker that has contacted this tab.
 2. Eye size reflects request count. Iris color and pupil shape reflect the kind of tracker: advertising, analytics, session recording (including fingerprinting), social, other. The internal id of the session category stays `replay`.
-3. Pupils follow the cursor. Eyes blink at random, out of sync. Hovering an eye makes it widen.
-4. Clicking an eye opens a "specimen label": company, domains, what it does in plain words, requests on this page, and other sites where the same company watched the user (kept locally).
+3. The room sleeps: eyes start with their lids shut. Eyes near the cursor stay shut, eyes at the edge of your vision slowly open and stare at the cursor, and if the cursor stops for about two seconds every eye opens and looks at it. Pupils follow the cursor, eyes blink at random, out of sync, and hovering an eye makes it widen.
+4. Clicking an eye (usually a shut one: it is pried open, reluctantly and bloodshot) opens a "specimen label": company, domains, what it does in plain words, requests on this page, and other sites where the same company watched the user (kept locally).
 5. "Close this eye" blocks that tracker domain from then on. "Close them all" shuts every eye in turn and the room goes dark and quiet.
 6. A counter reads like "37 eyes on this page · 12 companies".
 7. Optional ambient sound made with WebAudio. Off by default.
@@ -31,6 +31,7 @@ Kiroween 2026 entry, category "Costume Contest": a haunting but polished interfa
 - **Company**: the owner of one or more trackers (for example Google LLC). The counter reports eyes and companies separately.
 - **Overlay**: the dimmed scene with the eyes. **Specimen label**: the card opened by clicking an eye.
 - **Close an eye**: block that tracker domain. Do not say "kill", "destroy" or "ban".
+- **Asleep** and **awake**: whether an eye's lids are shut or open right now. Every eye starts asleep. This is only how the eye looks. Only a blocked eye is **closed**, and the UI never calls a sleeping eye closed.
 
 ## Tone
 
