@@ -848,15 +848,30 @@ describe('stillness', () => {
     expect(motion.debug.stillActive).toBe(false);
     frames.advance(200);
     expect(views.filter((v) => edge(v, p) < 220).every((v) => v.state.openness === 0)).toBe(true);
-    // Within 2.5 s of delay plus up to 1.2 s of closing, the room is down to the cap.
+    // Delay and closing together take at most 2.5 s; a little slack for the frame step.
     const jiggle = wiggler(motion, p.x, p.y);
-    frames.advance(3800, (i) => { if (i % 30 === 0) jiggle(); });
+    frames.advance(2700, (i) => { if (i % 30 === 0) jiggle(); });
     const cap = Math.floor(40 * 0.28);
     expect(awakeNow(views)).toBeLessThanOrEqual(cap);
     expect(awakeNow(views)).toBeGreaterThan(0);
     // The ones that are still watching are among the farthest from the cursor.
     const ranked = views.map((v, i) => [edge(v, p), i]).sort((a, b) => b[0] - a[0]).slice(0, cap + 4).map((e) => e[1]);
     views.forEach((v, i) => { if (v.state.openness > 0.5) expect(ranked).toContain(i); });
+  });
+
+  it('has the room down to the density cap within 2.5 s of the cursor moving again, delay and closing together', () => {
+    for (const seed of [21, 22]) {
+      const { views, motion } = setup(133, { rand: mulberry32(seed) });
+      motion.start();
+      frames.advance(4500);
+      expect(awakeNow(views)).toBe(133);
+      const p = { x: 640, y: 280 };
+      motion.setPointer(p.x, p.y);
+      const jiggle = wiggler(motion, p.x, p.y);
+      // 2.5 s plus one frame of slack. Before the fix the delay (up to 2.5 s) and the closing (up to 1.2 s) added up to 3.7 s.
+      frames.advance(2520, (i) => { if (i % 30 === 0) jiggle(); });
+      expect(awakeNow(views), `seed ${seed}`).toBeLessThanOrEqual(Math.floor(133 * 0.28));
+    }
   });
 
   it('wakes eyes while the cursor position is unknown, and drifts instead of staring', () => {

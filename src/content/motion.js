@@ -134,6 +134,7 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
       near: 0,
       flinch: null,
       pry: null,
+      settling: false,
       blood: 0,
       shx: 0,
       shy: 0,
@@ -366,6 +367,7 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
 
   function wake(a, together) {
     a.policy = 1;
+    a.settling = false;
     a.wakeAt = null;
     a.openMs = together ? a.stillOpenMs : a.riseMs;
     a.sleepAt = together ? Infinity : clock + attentionSpan(rand());
@@ -379,6 +381,7 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
   // The eye slams shut, as if it had never been looking.
   function snapShut(a) {
     a.policy = 0;
+    a.settling = false;
     a.wakeAt = null;
     a.sleepAt = Infinity;
     a.fallMs = GAZE.snapMs;
@@ -390,7 +393,9 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
     a.policy = 0;
     a.wakeAt = null;
     a.sleepAt = Infinity;
-    a.fallMs = drowseMs(rand());
+    // An eye told to settle after stillness already chose its closing time (see leaveStillness).
+    if (a.settling) a.settling = false;
+    else a.fallMs = drowseMs(rand());
     a.restUntil = clock + restSpan(rand());
     a.blink = null;
   }
@@ -427,7 +432,16 @@ export function createMotion({ views, requestFrame, cancelFrame, rand, reducedMo
     }
     const room = Math.max(0, awakeCap(live.length) - (held && isLive(held) && held.policy === 1 ? 1 : 0));
     const keep = new Set(keepers(watching.map(edgeDistance), room).map((i) => watching[i]));
-    for (const a of watching) a.sleepAt = clock + (keep.has(a) ? attentionSpan(rand()) : settleDelay(rand()));
+    for (const a of watching) {
+      if (keep.has(a)) {
+        a.sleepAt = clock + attentionSpan(rand());
+      } else {
+        // The delay and the slow closing together stay within 2.5 s, so the room is at its density cap by then.
+        a.fallMs = drowseMs(rand());
+        a.settling = true;
+        a.sleepAt = clock + Math.min(settleDelay(rand()), GAZE.settleMaxMs - a.fallMs);
+      }
+    }
   }
 
   function stepGaze() {
