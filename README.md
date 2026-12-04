@@ -128,4 +128,4 @@ The project was built with Kiro, from steering files and a spec. See [docs/KIRO_
 
 ## License
 
-The code is MIT, see [LICENSE](LICENSE). The data in `src/data/` keeps its own licenses (CC BY-NC-SA 4.0 and MPL-2.0), described above.
+The code is MIT, see [LICENSE](LICENSE). The tracker and suffix data in `src/data/` keep their own licenses (CC BY-NC-SA 4.0 and MPL-2.0), described above. See [src/data/ATTRIBUTION.md](src/data/ATTRIBUTION.md).
