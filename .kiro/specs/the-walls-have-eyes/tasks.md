@@ -169,7 +169,7 @@ Rules for the builder:
   - _Requirements: R11.5_
 
 - [ ] 31. Package and release
-  - [ ] 31.1 `scripts/package.mjs` zips `dist/` to `the-walls-have-eyes-<version>.zip` (git-ignored). Run the full suite (`npm test`, `npm run lint:manifest`, `npm run build`), load the final build unpacked, run the QA checklist once more.
+  - [x] 31.1 `scripts/package.mjs` zips `dist/` to `the-walls-have-eyes-<version>.zip` (git-ignored). Run the full suite (`npm test`, `npm run lint:manifest`, `npm run build`), load the final build unpacked, run the QA checklist once more.
   - [ ] 31.2 Tag `v1.0.0`. Submit before **Dec 4 2026, 2:00 PM PT**; leave a day of margin for the video.
   - _Requirements: R11.2, R11.3, R11.4, R11.6_
 
