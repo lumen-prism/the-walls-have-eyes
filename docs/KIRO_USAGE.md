@@ -2,7 +2,7 @@
 
 This extension was built with Kiro in four layers: steering files that set the rules, a spec that turned them into tasks, a custom agent that did the work task by task, and hooks that run the checks. This file says what each layer did in this repository and where it fell short. Commit hashes are from `git log`.
 
-In numbers: 11 requirements, 18 named properties, 32 tasks, about 70 commits, 707 tests, of which 10 files are property-based (fast-check, 200 to 400 runs each).
+In numbers: 12 requirements with 95 acceptance criteria, 22 named properties, 33 tasks and 77 sub-tasks (28 tasks and 73 sub-tasks ticked), about 86 commits, 795 tests, of which 11 files are property-based (fast-check, 100 to 500 runs each).
 
 ## The custom agent
 
@@ -30,9 +30,9 @@ What did not: the steering is also where a wrong number does the most harm, beca
 
 `.kiro/specs/the-walls-have-eyes/` has the usual three files:
 
-- `requirements.md`: R1 to R11, each criterion written as "WHEN ... THE system SHALL ...", so a test can be written straight from it.
-- `design.md`: modules, message shapes, the data schema, and section 8, eighteen properties P1 to P18 ("for any host and any subdomain of it, `etld1` agrees", "layouts never overlap and never touch the bar").
-- `tasks.md`: 32 tasks in phases, each with `_Requirements:_` and `_Properties:_` lines, so each commit can be traced back.
+- `requirements.md`: R1 to R12, each criterion written as "WHEN ... THE system SHALL ...", so a test can be written straight from it.
+- `design.md`: modules, message shapes, the data schema, and section 8, 22 properties P1 to P22 ("for any host and any subdomain of it, `etld1` agrees", "layouts never overlap and never touch the bar").
+- `tasks.md`: 33 tasks in phases, each with `_Requirements:_` and `_Properties:_` lines, so each commit can be traced back.
 
 The spec was changed whenever it turned out to be wrong, and the change is its own `docs(spec)` commit before the code that depends on it:
 
