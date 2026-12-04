@@ -308,17 +308,42 @@ async def wander(page, cx, cy, ms, radius=70):
         await asyncio.sleep(0.04)
 
 
+async def track_loop_clock(page):
+    """Mirrors the overlay's loop clock in the page: every frame adds its length, at most 100 ms (like motion.js)."""
+    await page.evaluate("""() => {
+        window.__loop = 0;
+        let last = null;
+        const f = (ts) => { if (last !== null) window.__loop += Math.min(Math.max(ts - last, 0), 100); last = ts; requestAnimationFrame(f); };
+        requestAnimationFrame(f);
+    }""")
+
+
+async def loop_wait(page, ms, wander_at=None):
+    """Waits until the overlay's loop clock has advanced by `ms` (headless software rendering can run it slower than the wall
+    clock, and the haunt timings are in loop time). With `wander_at=(cx, cy)` the mouse keeps moving meanwhile."""
+    start = await page.evaluate('window.__loop')
+    t = 0
+    deadline = asyncio.get_event_loop().time() + 120
+    while await page.evaluate('window.__loop') - start < ms and asyncio.get_event_loop().time() < deadline:
+        if wander_at:
+            t += 1
+            await page.mouse.move(wander_at[0] + 70 * math.cos(t / 5), wander_at[1] + 70 * math.sin(t / 5))
+        await asyncio.sleep(0.04)
+
+
 async def run_haunt(page, cdp, boxes, args, shot_path):
     """Task 33.8: the sleeping room. Eyes near the cursor are shut, the ones at the edge watch, a still cursor wakes them all."""
     cx, cy = args.width / 2, args.height / 2 - 40
+    await track_loop_clock(page)
     print('haunt: moving the mouse in the middle of the page')
-    await wander(page, cx, cy, 9000)
+    # Leaving the earlier stillness takes up to 2.5 s of loop time, so wait on the loop clock, not the wall clock.
+    await loop_wait(page, 6000, wander_at=(cx, cy))
     await page.screenshot(path=shot_path('01-moving'))
     print('haunt: holding the mouse still')
-    # The loop clock never runs faster than real time, and headless software rendering is slow, so wait generously.
-    await page.wait_for_timeout(2500)
+    # Stillness starts after 2 s of loop time and the lids part over up to 0.8 s, so wait on the loop clock.
+    await loop_wait(page, 3500)
     await page.screenshot(path=shot_path('02-still-2.5s'))
-    await page.wait_for_timeout(3500)
+    await loop_wait(page, 3500)
     await page.screenshot(path=shot_path('02-still-6s'))
     print('haunt: moving again')
     await wander(page, cx - 200, cy + 60, 3500)
